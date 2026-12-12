@@ -53,6 +53,7 @@ export const CORRIDOR_OPTIONS = [
   'Green West',
   'Green South',
   'Blue Line',
+  'Greater Stockholm',
 ] as const;
 
 export type CorridorOption = (typeof CORRIDOR_OPTIONS)[number];
@@ -69,7 +70,14 @@ export const LINE_FILTERS: Array<{ id: LineFilter; label: string; color?: string
   { id: 'blue', label: 'Blue', color: 'var(--sl-blue)' },
 ];
 
-export type CentralenTimeBandId = '0-10' | '11-15' | '16-20' | '21-25' | '26-30' | '30+';
+export type CentralenTimeBandId =
+  | '0-10'
+  | '11-15'
+  | '16-20'
+  | '21-30'
+  | '31-45'
+  | '46-60'
+  | '60+';
 
 export const CENTRALEN_TIME_BANDS: Array<{
   id: CentralenTimeBandId;
@@ -80,14 +88,15 @@ export const CENTRALEN_TIME_BANDS: Array<{
   { id: '0-10', label: '≤10m', min: 0, max: 10 },
   { id: '11-15', label: '11–15m', min: 11, max: 15 },
   { id: '16-20', label: '16–20m', min: 16, max: 20 },
-  { id: '21-25', label: '21–25m', min: 21, max: 25 },
-  { id: '26-30', label: '26–30m', min: 26, max: 30 },
-  { id: '30+', label: '30m+', min: 31, max: Infinity },
+  { id: '21-30', label: '21–30m', min: 21, max: 30 },
+  { id: '31-45', label: '31–45m', min: 31, max: 45 },
+  { id: '46-60', label: '46–60m', min: 46, max: 60 },
+  { id: '60+', label: '60m+', min: 61, max: Infinity },
 ];
 
 export function getTimeBandForMinutes(minutes: number): CentralenTimeBandId {
   const match = CENTRALEN_TIME_BANDS.find((b) => minutes >= b.min && minutes <= b.max);
-  return match ? match.id : '30+';
+  return match ? match.id : '60+';
 }
 
 export interface DirectCentralenInfo {

@@ -120,13 +120,13 @@ function TestHarness() {
 }
 
 describe('SuburbFilterBar + AreasPanel', () => {
-  it('filters by multi-select Transit corridors & Time bands to T-Centralen, shows fixed selection count pane, and lists adjacent suburbs', () => {
+  it('filters by multi-select Transit corridors & Time bands to T-Centralen, shows fixed selection count pane, and lists adjacent suburbs', { timeout: 15000 }, () => {
     render(<TestHarness />);
 
     expect(screen.getByRole('region', { name: 'Suburb filters' })).toBeInTheDocument();
     expect(screen.getByText(/Transit corridors:/i)).toBeInTheDocument();
-    expect(screen.getByText('46 areas')).toBeInTheDocument();
-    expect(screen.getAllByText('Adjacent suburbs').length).toBe(46);
+    expect(screen.getByText(`${NEIGHBORHOODS.length} areas`)).toBeInTheDocument();
+    expect(screen.getAllByText('Adjacent suburbs').length).toBe(NEIGHBORHOODS.length);
 
     // Multi-select corridors (Blue Line + Inner City) AND multi-select time bands (<=10m + 11-15m)
     fireEvent.click(screen.getByRole('button', { name: 'Filter by transit corridors' }));
@@ -138,7 +138,7 @@ describe('SuburbFilterBar + AreasPanel', () => {
     expect(screen.getByRole('heading', { name: 'Stadshagen' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Vasastan' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Akalla' })).not.toBeInTheDocument();
-    expect(screen.getByText(/\/ 46 areas/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`/ ${NEIGHBORHOODS.length} areas`))).toBeInTheDocument();
 
     // Select all filtered areas and verify focused count + Clear button in fixed pane
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));

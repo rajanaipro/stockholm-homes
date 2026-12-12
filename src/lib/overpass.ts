@@ -215,55 +215,61 @@ export function classifyOsmElement(tags: Record<string, string>): PoiCategory | 
   return null;
 }
 
-// Wider Greater Stockholm bounding box covering all Red & Green line corridors
-const STOCKHOLM_BBOX = '59.22,17.80,59.42,18.16';
+// Greater Stockholm bounding box covering all 70 suburbs (Södertälje to Upplands Väsby, Norsborg to Nacka/Lidingö)
+const STOCKHOLM_BBOX = '59.12,17.58,59.56,18.42';
+
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
+];
 
 export function buildCategoryOverpassQuery(category: PoiCategory): string {
   switch (category) {
     case 'ica':
-      return `[out:json][timeout:12];(nwr["shop"~"supermarket|convenience"]["name"~"ICA",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"ICA",i](${STOCKHOLM_BBOX}););out center 500;`;
+      return `[out:json][timeout:18];(nwr["shop"~"supermarket|convenience"]["name"~"ICA",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"ICA",i](${STOCKHOLM_BBOX}););out center 600;`;
     case 'hemkop':
-      return `[out:json][timeout:12];(nwr["shop"~"supermarket|convenience"]["name"~"Hemköp|Hemkop",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"Hemköp|Hemkop",i](${STOCKHOLM_BBOX}););out center 500;`;
+      return `[out:json][timeout:18];(nwr["shop"~"supermarket|convenience"]["name"~"Hemköp|Hemkop",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"Hemköp|Hemkop",i](${STOCKHOLM_BBOX}););out center 500;`;
     case 'coop':
-      return `[out:json][timeout:12];(nwr["shop"~"supermarket|convenience"]["name"~"Coop",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"Coop",i](${STOCKHOLM_BBOX}););out center 500;`;
+      return `[out:json][timeout:18];(nwr["shop"~"supermarket|convenience"]["name"~"Coop",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"Coop",i](${STOCKHOLM_BBOX}););out center 500;`;
     case 'other_grocer':
-      return `[out:json][timeout:12];(nwr["shop"~"supermarket|convenience"]["name"~"Willys|Lidl|City Gross",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"Willys|Lidl|City Gross",i](${STOCKHOLM_BBOX}););out center 500;`;
+      return `[out:json][timeout:18];(nwr["shop"~"supermarket|convenience"]["name"~"Willys|Lidl|City Gross|Tempo|Matrebellerna|Matvärlden|Handlar'n",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"Willys|Lidl|City Gross|Tempo",i](${STOCKHOLM_BBOX}););out center 700;`;
     case 'gym':
-      return `[out:json][timeout:15];(nwr["leisure"="fitness_centre"](${STOCKHOLM_BBOX});nwr["sport"="fitness"](${STOCKHOLM_BBOX});nwr["leisure"="sports_centre"]["name"~"SATS|Friskis|Fitness24Seven|Nordic Wellness|STC|Puls|Actic|Gym|CrossFit|Klätter",i](${STOCKHOLM_BBOX});nwr["brand"~"SATS|Friskis|Fitness24Seven|Nordic Wellness|STC|Puls|Actic",i](${STOCKHOLM_BBOX}););out center 800;`;
+      return `[out:json][timeout:18];(nwr["leisure"="fitness_centre"](${STOCKHOLM_BBOX});nwr["sport"="fitness"](${STOCKHOLM_BBOX});nwr["leisure"="sports_centre"]["name"~"SATS|Friskis|Fitness24Seven|Nordic Wellness|STC|Puls|Actic|Gym|CrossFit|Klätter",i](${STOCKHOLM_BBOX});nwr["brand"~"SATS|Friskis|Fitness24Seven|Nordic Wellness|STC|Puls|Actic",i](${STOCKHOLM_BBOX}););out center 1000;`;
     case 'salon':
-      return `[out:json][timeout:12];(nwr["shop"~"hairdresser|beauty"](${STOCKHOLM_BBOX}););out center 400;`;
+      return `[out:json][timeout:18];(nwr["shop"~"hairdresser|beauty"](${STOCKHOLM_BBOX}););out center 600;`;
     case 'park':
-      return `[out:json][timeout:12];(nwr["leisure"="park"]["name"](${STOCKHOLM_BBOX}););out center 300;`;
+      return `[out:json][timeout:18];(nwr["leisure"~"park|nature_reserve|garden"]["name"](${STOCKHOLM_BBOX}););out center 600;`;
     case 'school':
-      return `[out:json][timeout:12];(nwr["amenity"~"school|kindergarten"]["name"](${STOCKHOLM_BBOX}););out center 400;`;
+      return `[out:json][timeout:18];(nwr["amenity"~"school|kindergarten"]["name"](${STOCKHOLM_BBOX}););out center 600;`;
     case 'university':
-      return `[out:json][timeout:12];(nwr["amenity"~"university|college"]["name"](${STOCKHOLM_BBOX}););out center 150;`;
+      return `[out:json][timeout:18];(nwr["amenity"~"university|college"]["name"](${STOCKHOLM_BBOX}););out center 200;`;
     case 'office_complex':
-      return `[out:json][timeout:12];(nwr["building"="office"]["name"](${STOCKHOLM_BBOX});nwr["landuse"="commercial"]["name"](${STOCKHOLM_BBOX}););out center 250;`;
+      return `[out:json][timeout:18];(nwr["building"="office"]["name"](${STOCKHOLM_BBOX});nwr["landuse"="commercial"]["name"](${STOCKHOLM_BBOX}););out center 350;`;
     case 'pharmacy':
-      return `[out:json][timeout:12];(nwr["amenity"="pharmacy"](${STOCKHOLM_BBOX}););out center 300;`;
+      return `[out:json][timeout:18];(nwr["amenity"="pharmacy"](${STOCKHOLM_BBOX}););out center 450;`;
     case 'clinic':
-      return `[out:json][timeout:12];(nwr["amenity"~"clinic|hospital"]["name"](${STOCKHOLM_BBOX}););out center 300;`;
+      return `[out:json][timeout:18];(nwr["amenity"~"clinic|hospital"]["name"](${STOCKHOLM_BBOX});nwr["healthcare"~"clinic|centre|doctor|hospital"]["name"](${STOCKHOLM_BBOX}););out center 500;`;
     case 'pub_restaurant':
-      return `[out:json][timeout:12];(node["amenity"~"pub|bar|restaurant"]["name"](${STOCKHOLM_BBOX}););out center 350;`;
+      return `[out:json][timeout:18];(nwr["amenity"~"pub|bar|restaurant|cafe"]["name"](${STOCKHOLM_BBOX}););out center 1000;`;
     case 'cinema':
-      return `[out:json][timeout:12];(nwr["amenity"="cinema"](${STOCKHOLM_BBOX}););out center 150;`;
+      return `[out:json][timeout:18];(nwr["amenity"="cinema"](${STOCKHOLM_BBOX}););out center 180;`;
     case 'library':
-      return `[out:json][timeout:12];(nwr["amenity"="library"](${STOCKHOLM_BBOX}););out center 150;`;
+      return `[out:json][timeout:18];(nwr["amenity"="library"](${STOCKHOLM_BBOX}););out center 200;`;
     case 'mall':
-      return `[out:json][timeout:12];(nwr["shop"="mall"](${STOCKHOLM_BBOX}););out center 150;`;
+      return `[out:json][timeout:18];(nwr["shop"~"mall|department_store"]["name"](${STOCKHOLM_BBOX}););out center 250;`;
     case 'museum_historic':
-      return `[out:json][timeout:12];(nwr["tourism"="museum"]["name"](${STOCKHOLM_BBOX});nwr["historic"~"castle|palace|monument|memorial|manor|fort|ruins"]["name"](${STOCKHOLM_BBOX}););out center 200;`;
+      return `[out:json][timeout:18];(nwr["tourism"~"museum|gallery|attraction"]["name"](${STOCKHOLM_BBOX});nwr["historic"~"castle|palace|monument|memorial|manor|fort|ruins"]["name"](${STOCKHOLM_BBOX}););out center 400;`;
     case 'train_station':
-      return `[out:json][timeout:12];(nwr["railway"~"station|halt"]["station"!="subway"]["name"](${STOCKHOLM_BBOX}););out center 150;`;
+      return `[out:json][timeout:18];(nwr["railway"~"station|halt"]["station"!="subway"]["name"](${STOCKHOLM_BBOX}););out center 250;`;
     case 'tram_stop':
-      return `[out:json][timeout:12];(nwr["railway"="tram_stop"]["name"](${STOCKHOLM_BBOX}););out center 200;`;
+      return `[out:json][timeout:18];(nwr["railway"="tram_stop"]["name"](${STOCKHOLM_BBOX}););out center 300;`;
     case 'bus_stop':
-      return `[out:json][timeout:15];(nwr["amenity"="bus_station"]["name"](${STOCKHOLM_BBOX});node["highway"="bus_stop"]["name"](${STOCKHOLM_BBOX}););out center 400;`;
+      return `[out:json][timeout:18];(nwr["amenity"="bus_station"]["name"](${STOCKHOLM_BBOX});node["highway"="bus_stop"]["name"](${STOCKHOLM_BBOX}););out center 700;`;
     case 'airport':
-      return `[out:json][timeout:12];(nwr["aeroway"~"aerodrome|terminal"]["name"](59.22,17.75,59.70,18.20););out center 40;`;
+      return `[out:json][timeout:15];(nwr["aeroway"~"aerodrome|terminal"]["name"](59.12,17.58,59.70,18.42););out center 60;`;
     case 'ferry':
-      return `[out:json][timeout:12];(nwr["amenity"="ferry_terminal"]["name"](${STOCKHOLM_BBOX}););out center 120;`;
+      return `[out:json][timeout:18];(nwr["amenity"="ferry_terminal"]["name"](${STOCKHOLM_BBOX}););out center 160;`;
   }
 }
 
@@ -338,23 +344,36 @@ async function fetchSingleCategory(
 
   const fallbackForCat = FALLBACK_POIS.filter((p) => p.category === category).map(enrichPoi);
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 9000);
+  const timeoutId = setTimeout(() => controller.abort(), 14000);
 
   try {
     const query = buildCategoryOverpassQuery(category);
-    const response = await fetcher('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: `data=${encodeURIComponent(query)}`,
-      signal: controller.signal,
-    });
+    let elements: OverpassElement[] = [];
+    let lastError: Error | null = null;
 
-    if (!response.ok) {
-      throw new Error(`Overpass HTTP ${response.status}`);
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+      try {
+        const response = await fetcher(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: `data=${encodeURIComponent(query)}`,
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          lastError = new Error(`Overpass HTTP ${response.status}`);
+          continue;
+        }
+        const data = (await response.json()) as { elements?: OverpassElement[] };
+        elements = data.elements ?? [];
+        if (elements.length > 0) break;
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error('Overpass fetch error');
+      }
     }
 
-    const data = (await response.json()) as { elements?: OverpassElement[] };
-    const elements = data.elements ?? [];
+    if (elements.length === 0 && lastError) {
+      throw lastError;
+    }
     const live: PoiItem[] = [];
 
     for (const el of elements) {

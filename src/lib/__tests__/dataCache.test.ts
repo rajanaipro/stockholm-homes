@@ -96,7 +96,7 @@ describe('dataCache & cacheAllStockholmData', () => {
 
     expect(meta.categoriesCached).toBe(22);
     expect(meta.totalCategories).toBe(22);
-    expect(meta.suburbsCount).toBe(46);
+    expect(meta.suburbsCount).toBe(70);
     expect(meta.stationsCount).toBeGreaterThanOrEqual(90);
     expect(progressCalls[progressCalls.length - 1]).toBe(22);
     expect((await loadCacheMeta())?.categoriesCached).toBe(22);

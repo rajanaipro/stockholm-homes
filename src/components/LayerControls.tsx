@@ -183,7 +183,7 @@ export function LayerControls({
             aria-label="Max commute time"
             type="range"
             min={15}
-            max={45}
+            max={60}
             step={5}
             value={maxCommuteMinutes}
             onChange={(e) => onMaxCommuteChange(Number(e.target.value))}
@@ -191,8 +191,8 @@ export function LayerControls({
           />
           <div className="flex justify-between text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
             <span>15m</span>
-            <span>30m target</span>
-            <span>45m</span>
+            <span>30m</span>
+            <span>60m target</span>
           </div>
           <p className="text-[11px] pt-1" style={{ color: 'var(--text-muted)' }}>
             Winter pace (4.5 km/h). Walks over 10 min are flagged.

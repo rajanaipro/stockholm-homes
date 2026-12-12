@@ -1,4 +1,4 @@
-export const DEFAULT_MAX_COMMUTE_MINUTES = 30;
+export const DEFAULT_MAX_COMMUTE_MINUTES = 60;
 export const WINTER_WALK_WARNING_MINUTES = 10;
 export const WALK_SPEED_KMH = 4.5;
 export const WALK_DETOUR_FACTOR = 1.25;
@@ -107,7 +107,14 @@ export interface Neighborhood {
   id: string;
   name: string;
   municipality: string;
-  corridor: 'Inner City' | 'Red South' | 'Red North' | 'Green West' | 'Green South' | 'Blue Line';
+  corridor:
+    | 'Inner City'
+    | 'Red South'
+    | 'Red North'
+    | 'Green West'
+    | 'Green South'
+    | 'Blue Line'
+    | 'Greater Stockholm';
   center: LatLng;
   /** GeoJSON-like polygon ring of [lat, lng] pairs for Leaflet and point-in-polygon */
   polygon: [number, number][];

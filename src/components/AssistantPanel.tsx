@@ -12,6 +12,8 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { METRO_STATIONS } from '../data/metro';
+import { NEIGHBORHOODS } from '../data/neighborhoods';
 import { retrieveAssistantResponse } from '../lib/assistantRetriever';
 import { llmClient, type LlmClientState } from '../lib/llmClient';
 import { FormattedAssistantText } from './FormattedAssistantText';
@@ -382,7 +384,7 @@ export function AssistantPanel({
                   style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
                 >
                   <span>
-                    Local data: 46 suburbs · 100 stations ·{' '}
+                    Local data: {NEIGHBORHOODS.length} suburbs · {METRO_STATIONS.length} stations ·{' '}
                     {cachedPoisCount > 0 ? `${cachedPoisCount.toLocaleString()} POIs cached` : 'curated POIs ready'}
                   </span>
                   {onCacheAllData && cachedPoisCount === 0 && (

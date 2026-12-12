@@ -231,4 +231,124 @@ export const NEIGHBORHOOD_EXTRAS: Record<string, NeighborhoodExtra> = {
     annualEvents: ['Akalla By Midsummer & harvest farm days', 'Christmas craft market at Akalla By', 'Spring & autumn trail runs across Järvafältet'],
     localTips: ['Terminus of Blue Line T11—always easy to get a seat in the morning.', 'Great access to nature and farm animals right next to the city.'],
   },
+  bredang: {
+    parksAndNature: ['Sätraskogens nature reserve', 'Mälarhöjdsbadet beach & cliffs', 'Bredängsparken'],
+    annualEvents: ['Midsummer & summer concerts at Jakobsbergs Gård', 'Mälaren summer swimming days', 'Bredäng Centrum seasonal markets'],
+    localTips: ['Red T13 reaches T-Centralen in 18 min.', 'Short walk down to Lake Mälaren trails and beaches.'],
+  },
+  satra: {
+    parksAndNature: ['Sätraskogens Naturreservat', 'Sätra waterfront & marina', 'Sätra IP'],
+    annualEvents: ['Indoor athletics meets at Sätra Idrottshall', 'Spring wildflower walks in Sätraskogen', 'Local flea markets at Sätra Centrum'],
+    localTips: ['Quiet forest-edge blocks 20 min from T-Centralen on Red T13.', 'Kungens Kurva retail is just a short bus ride away.'],
+  },
+  skarholmen: {
+    parksAndNature: ['Sätraskogens nature reserve', 'Skärholmens Gård park', 'Vårbergstoppen (nearby)'],
+    annualEvents: ['Stadsteatern Skärholmen youth premieres', 'SKHLM weekend family events', 'Summer outdoor cinema at Heron City'],
+    localTips: ['Metro opens straight into SKHLM mall—very handy in winter.', '22 min direct on Red T13 to T-Centralen.'],
+  },
+  varberg: {
+    parksAndNature: ['Vårbergstoppen landscape park', 'Johannesdalsbadet waterfront', 'Mälaren shoreline trail'],
+    annualEvents: ['Vårbergstoppen summer amphitheatre events', 'Botkyrka/Skärholmen spring clean-up days', 'Local square markets'],
+    localTips: ['Underground Red T13 station stays warm in winter.', 'Panoramic sunset views over Mälaren from Vårbergstoppen.'],
+  },
+  alby: {
+    parksAndNature: ['Albysjön lakeside trail', 'Hågelbyparken (nearby)', 'Flottsbro ski & bike hill'],
+    annualEvents: ['Subtopia circus & street art festivals', 'Flottsbro summer MTB & winter ski days', 'Alby Gård cultural gatherings'],
+    localTips: ['Deep underground Red T13 station keeps winter commutes dry.', 'Subtopia creative campus hosts year-round performances.'],
+  },
+  norsborg: {
+    parksAndNature: ['Bornsjön nature reserve', 'Slagsta shoreline', 'Botkyrka Golfklubb greens'],
+    annualEvents: ['Slagsta Marina summer boat days', 'Botkyrka harvest & manor events', 'Hågelbyparken family festivals'],
+    localTips: ['Red T13 southern terminus guarantees a seat into central Stockholm.', 'Slagsta ferry connects cars and bikes to Ekerö.'],
+  },
+  vallingby: {
+    parksAndNature: ['Grimsta nature reserve', 'Kanaanbadet Mälaren beach', 'Johannelundstoppen'],
+    annualEvents: ['Fontänen classic cinema retrospectives', 'Vällingby City summer street festivals', 'Grimsta autumn trail runs'],
+    localTips: ['27 min on Green Line directly into T-Centralen.', '1950s Vällingby City has 100+ shops right above the metro.'],
+  },
+  hasselby: {
+    parksAndNature: ['Maltesholmsbadet & Lövsta beach', 'Riddersvik waterfront park', 'Grimsta forest trails'],
+    annualEvents: ['Hässelby Slott garden concerts', 'Mälaren summer swimming & kayaking', 'Hässelby Christmas markets'],
+    localTips: ['Green T19 terminus at Hässelby Strand guarantees morning seats.', 'Quiet villa and lakeside walks minutes from the station.'],
+  },
+  bagarmossen: {
+    parksAndNature: ['Nackareservatet forest & lakes', 'Söderbysjön swimming & skating', 'Lill-Bagis greenbelt'],
+    annualEvents: ['Bagarmossens Folkets Hus film & music nights', 'Bagis street flea markets', 'Nackareservatet winter ski days'],
+    localTips: ['Underground Green T17 reaches T-Centralen in 17 min.', 'Loved for independent bakeries and immediate forest access.'],
+  },
+  skarpnack: {
+    parksAndNature: ['Flatens Naturreservat', 'Flatenbadet beach & cliffs', 'Nackareservatet south'],
+    annualEvents: ['Skarpnäcks Kulturhus theatre & craft fairs', 'Summer lake days at Flatenbadet', 'Autumn mushroom & forest walks'],
+    localTips: ['Green T17 terminus gives a warm underground wait and guaranteed seat.', 'Distinctive red-brick car-free courtyards.'],
+  },
+  hogdalen: {
+    parksAndNature: ['Högdalstoppen view hill', 'Bandängen park farm', 'Rågsveds nature reserve'],
+    annualEvents: ['Highvalley Skateworld competitions', 'Bandängen animal & family days', 'Högdalen Centrum seasonal markets'],
+    localTips: ['18 min on Green T19 to T-Centralen.', 'Strong everyday grocery choice with ICA, Coop, and Lidl on the square.'],
+  },
+  hagsatra: {
+    parksAndNature: ['Älvsjöskogen nature reserve', 'Ormkärr woods', 'Hagsätraskogen'],
+    annualEvents: ['Hagsätra IP youth sports tournaments', 'Älvsjöskogen orienteering days', 'Local square summer markets'],
+    localTips: ['Green T19 terminus guarantees a seat into the city (22 min).', 'Quick bus links to Älvsjö Pendeltåg station.'],
+  },
+  hjulsta: {
+    parksAndNature: ['Spångaån wetlands', 'Järvafältet nature reserve', 'Hjulsta koloniområde gardens'],
+    annualEvents: ['Järvafältet spring nature walks', 'Barkarby seasonal outlet events', 'Spånga cultural days'],
+    localTips: ['Blue T10 terminus guarantees a warm underground wait and seat.', 'Minutes from Barkarby Outlet and IKEA.'],
+  },
+  nacka: {
+    parksAndNature: ['Nackareservatet', 'Nyckelviken nature reserve', 'Sicklasjön & Järlasjön'],
+    annualEvents: ['Dieselverkstaden concerts & exhibitions', 'Hammarbybacken ski & summer events', 'Nyckelviken heritage farm days'],
+    localTips: ['Motorway buses reach Slussen in ~12 min; SL 80 ferry serves Nacka Strand.', 'Major retail at Nacka Forum and Sickla Köpkvarter.'],
+  },
+  lidingo: {
+    parksAndNature: ['Lidingöloppet forest tracks', 'Sticklinge & Elfvik trails', 'Kottlasjön lake'],
+    annualEvents: ['Lidingöloppet world’s largest cross-country race', 'Millesgården seasonal exhibitions', 'Lidingö Runt sailing regatta'],
+    localTips: ['Lidingöbanan + Red T13 at Ropsten takes ~22 min to T-Centralen.', 'Island living with quick access to Östermalm.'],
+  },
+  taby: {
+    parksAndNature: ['Rönningesjön & Skavlöten reserve', 'Vallentunasjön trails', 'Ensta Krog forest'],
+    annualEvents: ['Täby Centrum fashion & food festivals', 'Rönninge By Midsummer & harvest days', 'Täby Galopp / urban park events'],
+    localTips: ['Roslagsbanan reaches Stockholm Östra in ~15–20 min.', 'Täby Centrum is one of Sweden’s largest indoor malls.'],
+  },
+  sollentuna: {
+    parksAndNature: ['Edsviken bay promenade', 'Järvafältet & Bögs Gård', 'Rösjön reserve'],
+    annualEvents: ['Edsbergs Slott summer chamber concerts', 'Bögs Gård open farm weekends', 'Edsviken winter ice skating'],
+    localTips: ['Pendeltåg reaches Stockholm City (T-Centralen) in 16 min.', 'Ideal mix of fast rail and waterfront/farm trails.'],
+  },
+  huddinge: {
+    parksAndNature: ['Paradiset nature reserve', 'Gömmaren lake reserve', 'Sjödalsparken'],
+    annualEvents: ['Huddinge Jazz & Blues festival', 'Fullersta Gård art openings', 'Summer lakeside events at Gömmaren'],
+    localTips: ['Pendeltåg from Huddinge station reaches Stockholm City in 15 min.', 'Close to Karolinska University Hospital Huddinge & Södertörn University.'],
+  },
+  jarfalla: {
+    parksAndNature: ['Görvälns nature reserve', 'Mälaren waterfront & Bruket', 'Järvafältet west'],
+    annualEvents: ['Görvälns Slott garden & food events', 'Barkarby Outlet seasonal sales', 'Järfälla cultural week'],
+    localTips: ['Pendeltåg from Jakobsberg/Barkarby reaches Stockholm City in 18 min.', 'Blue Line extension to Barkarby is under construction.'],
+  },
+  tyreso: {
+    parksAndNature: ['Tyresta National Park', 'Alby Friluftsgård & Albysjön', 'Tyresö Slott parklands'],
+    annualEvents: ['Tyresö Festival at Stadsparken', 'Tyresta National Park guided hikes', 'Christmas market at Tyresö Slott'],
+    localTips: ['Express buses 873/875 connect Tyresö Centrum to Gullmarsplan & Cityterminalen.', 'Unmatched access to old-growth forest in Tyresta.'],
+  },
+  haninge: {
+    parksAndNature: ['Rudan Friluftsområde', 'Tyresta National Park (south)', 'Dalarö & Årsta Havsbad coast'],
+    annualEvents: ['Haningedagen community festival', 'Rudan winter cross-country skiing', 'Archipelago summer boat days'],
+    localTips: ['Pendeltåg from Handen reaches Stockholm City in ~24 min.', 'Large shopping hubs at Haninge Centrum and Port 73.'],
+  },
+  'upplands-vasby': {
+    parksAndNature: ['Runby forest trails', 'Mälaren & Kairobadet beach', 'Fysingen bird lake'],
+    annualEvents: ['Gunnes Gård Viking market', 'Väsby Melodifestival & summer concerts', 'Runriket heritage walks'],
+    localTips: ['Pendeltåg reaches Stockholm City in 28 min and Arlanda Airport in ~10 min.', 'Great base for frequent flyers.'],
+  },
+  tumba: {
+    parksAndNature: ['Hågelbyparken', 'Tumba forest trails', 'Uttran lake'],
+    annualEvents: ['Hågelbyparken summer concerts & Midsummer', 'Tumba Bruksmuseum heritage days', 'Botkyrka autumn markets'],
+    localTips: ['Pendeltåg connects Tumba to Stockholm City in 26 min.', 'Quiet small-town feel with historic paper-mill heritage.'],
+  },
+  sodertalje: {
+    parksAndNature: ['Torekällberget open-air hill', 'Södertälje Canal & Mälaren', 'Eklundsnäs beach'],
+    annualEvents: ['Tom Tits science weeks', 'Södertälje Canal boat festival', 'Torekällberget traditional Christmas market'],
+    localTips: ['SJ/Mälartåg regional trains reach Stockholm Central in ~20 min; Pendeltåg ~43 min.', 'Major life-science & engineering employers nearby.'],
+  },
 };
