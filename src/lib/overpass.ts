@@ -5,11 +5,19 @@ import { STATION_DETAILS } from '../data/stationDetails';
 import { haversineKm } from './commute';
 import {
   ALL_POI_CATEGORIES,
+  CACHE_TTL_DAYS,
   type DataCacheMeta,
   loadCachedCategoryPois,
+  loadCachedSourcePois,
   saveCachedCategoryPois,
+  saveCachedSourcePois,
   saveCacheMeta,
 } from './dataCache';
+import {
+  fetchSlStockholmSites,
+  fetchWikipediaStockholmPois,
+  mergeAndDeduplicatePois,
+} from './externalPoiSources';
 import { fetchStockholmWeather } from './weather';
 import type { LatLng, PoiCategory, PoiItem } from '../types';
 
@@ -327,7 +335,8 @@ function enrichPoi(poi: PoiItem): PoiItem {
 async function fetchSingleCategory(
   category: PoiCategory,
   fetcher: typeof fetch,
-  bypassPersistentCache = false
+  bypassPersistentCache = false,
+  externalSignal?: AbortSignal
 ): Promise<{ items: PoiItem[]; usedFallback: boolean }> {
   if (!bypassPersistentCache) {
     const cached = categoryCache.get(category);
@@ -345,6 +354,8 @@ async function fetchSingleCategory(
   const fallbackForCat = FALLBACK_POIS.filter((p) => p.category === category).map(enrichPoi);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 14000);
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
 
   try {
     const query = buildCategoryOverpassQuery(category);
@@ -352,6 +363,7 @@ async function fetchSingleCategory(
     let lastError: Error | null = null;
 
     for (const endpoint of OVERPASS_ENDPOINTS) {
+      if (controller.signal.aborted) break;
       try {
         const response = await fetcher(endpoint, {
           method: 'POST',
@@ -426,6 +438,7 @@ async function fetchSingleCategory(
     return { items: fallbackForCat, usedFallback: true };
   } finally {
     clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
   }
 }
 
@@ -433,49 +446,126 @@ export interface CacheAllProgress {
   completed: number;
   total: number;
   currentCategory: PoiCategory;
+  stageLabel?: string;
+}
+
+export interface CacheAllOptions {
+  signal?: AbortSignal;
+  forceRefresh?: boolean;
+  politeDelayMs?: number;
+  onIncrementalPois?: (pois: PoiItem[]) => void;
 }
 
 export async function cacheAllStockholmData(
   onProgress?: (progress: CacheAllProgress) => void,
-  fetcher: typeof fetch = fetch
+  fetcher: typeof fetch = fetch,
+  options?: CacheAllOptions
 ): Promise<DataCacheMeta> {
-  const total = ALL_POI_CATEGORIES.length;
+  const signal = options?.signal;
+  const forceRefresh = Boolean(options?.forceRefresh);
+  const politeDelayMs = options?.politeDelayMs ?? (fetcher === fetch ? 900 : 0);
+  const total = ALL_POI_CATEGORIES.length + 2; // 22 OSM categories + Wikipedia + SL
   let completed = 0;
-  let totalPois = 0;
+  let accumulated: PoiItem[] = [];
 
-  // Pace in batches of 2 with a brief pause to respect Overpass API rate limits
-  for (let i = 0; i < total; i += 2) {
-    const batch = ALL_POI_CATEGORIES.slice(i, i + 2);
-    const results = await Promise.all(
-      batch.map(async (cat) => {
-        const res = await fetchSingleCategory(cat, fetcher, true);
-        await saveCachedCategoryPois(cat, res.items);
-        categoryCache.set(cat, res.items);
-        return { cat, items: res.items };
-      })
-    );
-    for (const r of results) {
+  const pushIncremental = (items: PoiItem[]) => {
+    if (items.length === 0) return;
+    accumulated = mergeAndDeduplicatePois(accumulated, items);
+    options?.onIncrementalPois?.(accumulated);
+  };
+
+  // Run 1 polite sequential queue per host (Overpass, Wikipedia, SL) in parallel
+  const overpassQueue = async () => {
+    for (let i = 0; i < ALL_POI_CATEGORIES.length; i++) {
+      if (signal?.aborted) break;
+      const cat = ALL_POI_CATEGORIES[i];
+      let items = !forceRefresh ? await loadCachedCategoryPois(cat) : null;
+      let fetchedLive = false;
+      if (!items || items.length === 0) {
+        const res = await fetchSingleCategory(cat, fetcher, true, signal);
+        items = res.items;
+        fetchedLive = true;
+        if (!signal?.aborted) {
+          await saveCachedCategoryPois(cat, items);
+          categoryCache.set(cat, items);
+        }
+      }
+      pushIncremental(items);
       completed++;
-      totalPois += r.items.length;
-      onProgress?.({ completed, total, currentCategory: r.cat });
+      onProgress?.({
+        completed,
+        total,
+        currentCategory: cat,
+        stageLabel: `OSM: ${POI_CATEGORY_META[cat].shortLabel}`,
+      });
+      if (fetchedLive && politeDelayMs > 0 && i + 1 < ALL_POI_CATEGORIES.length && !signal?.aborted) {
+        await new Promise((resolve) => setTimeout(resolve, politeDelayMs));
+      }
     }
-    if (i + 2 < total) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  }
+  };
 
-  await fetchStockholmWeather();
+  const wikipediaTask = async () => {
+    if (signal?.aborted) return;
+    let items = !forceRefresh ? await loadCachedSourcePois('wikipedia') : null;
+    if (!items || items.length === 0) {
+      items = await fetchWikipediaStockholmPois(
+        fetcher,
+        signal,
+        fetcher === fetch ? 450 : 0
+      );
+      if (!signal?.aborted && items.length > 0) {
+        await saveCachedSourcePois('wikipedia', items);
+      }
+    }
+    pushIncremental(items);
+    completed++;
+    onProgress?.({
+      completed,
+      total,
+      currentCategory: 'museum_historic',
+      stageLabel: 'Wikipedia Landmarks',
+    });
+  };
+
+  const slTask = async () => {
+    if (signal?.aborted) return;
+    let items = !forceRefresh ? await loadCachedSourcePois('sl') : null;
+    if (!items || items.length === 0) {
+      items = await fetchSlStockholmSites(fetcher, signal);
+      if (!signal?.aborted && items.length > 0) {
+        await saveCachedSourcePois('sl', items);
+      }
+    }
+    pushIncremental(items);
+    completed++;
+    onProgress?.({
+      completed,
+      total,
+      currentCategory: 'train_station',
+      stageLabel: 'SL Public Transit',
+    });
+  };
+
+  await Promise.all([overpassQueue(), wikipediaTask(), slTask()]);
+
+  if (!signal?.aborted) {
+    await fetchStockholmWeather();
+  }
 
   const meta: DataCacheMeta = {
     cachedAt: new Date().toISOString(),
-    categoriesCached: total,
-    totalCategories: total,
-    totalPois,
+    categoriesCached: ALL_POI_CATEGORIES.length,
+    totalCategories: ALL_POI_CATEGORIES.length,
+    totalPois: accumulated.length,
     suburbsCount: NEIGHBORHOODS.length,
     stationsCount: METRO_STATIONS.length,
     stationDetailsCount: Object.keys(STATION_DETAILS).length,
+    sourcesCached: ['OpenStreetMap', 'Wikipedia', 'SL'],
+    ttlDays: CACHE_TTL_DAYS,
   };
-  await saveCacheMeta(meta);
+  if (!signal?.aborted) {
+    await saveCacheMeta(meta);
+  }
   return meta;
 }
 

@@ -133,4 +133,44 @@ describe('assistantRetriever', () => {
     expect(res.actions.focusNeighborhoodIds).toHaveLength(10);
     expect(res.instantAnswer).toContain('top 10 of 12 areas');
   });
+
+  it('prioritizes selected card over stale lastNeighborhoodId and keeps city-wide questions city-wide when unselected', () => {
+    const selectedWins = retrieveAssistantResponse('Tell me about parks and events', {
+      ...baseCtx,
+      selectedNeighborhoodIds: ['alvik'],
+      lastNeighborhoodId: 'vasastan',
+    });
+    expect(selectedWins.matchedNeighborhoodId).toBe('alvik');
+
+    const cityWide = retrieveAssistantResponse('Best winter commute suburbs', {
+      ...baseCtx,
+      selectedNeighborhoodIds: [],
+      lastNeighborhoodId: 'vasastan',
+    });
+    expect(cityWide.matchedNeighborhoodId).toBeUndefined();
+    expect(cityWide.instantAnswer).toMatch(/underground/i);
+  });
+
+  it('matches short suburb aliases and 1-letter typos after unselecting cards', () => {
+    const solna = retrieveAssistantResponse('Tell me about Solna', baseCtx);
+    expect(solna.matchedNeighborhoodId).toBe('solna-centrum');
+
+    const barkarby = retrieveAssistantResponse('What is Barkarby like?', baseCtx);
+    expect(barkarby.matchedNeighborhoodId).toBe('jarfalla');
+
+    const typo = retrieveAssistantResponse('Tell me about vasatan', baseCtx);
+    expect(typo.matchedNeighborhoodId).toBe('vasastan');
+
+    const brommaGyms = retrieveAssistantResponse('any gyms in bromma', baseCtx);
+    expect(brommaGyms.matchedNeighborhoodId).toBe('brommaplan');
+    expect(brommaGyms.actions.enablePoiCategories).toContain('gym');
+    expect(brommaGyms.instantAnswer).not.toMatch(/Try asking about/i);
+
+    expect(retrieveAssistantResponse('gyms in sumpan', baseCtx).matchedNeighborhoodId).toBe('sundbyberg');
+    expect(retrieveAssistantResponse('parks near arsta', baseCtx).matchedNeighborhoodId).toBe('enskede');
+    expect(retrieveAssistantResponse('shopping in arenastaden', baseCtx).matchedNeighborhoodId).toBe('solna-centrum');
+    expect(retrieveAssistantResponse('things to do in saltsjobaden', baseCtx).matchedNeighborhoodId).toBe('nacka');
+    expect(retrieveAssistantResponse('cafes in sofo', baseCtx).matchedNeighborhoodId).toBe('sodermalm');
+    expect(retrieveAssistantResponse('commute from flemingsberg', baseCtx).matchedNeighborhoodId).toBe('huddinge');
+  });
 });

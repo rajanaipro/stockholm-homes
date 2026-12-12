@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CACHE_TTL_DAYS,
   clearAllDataCache,
+  isCacheFresh,
   loadAllCachedPois,
   loadCachedCategoryPois,
+  loadCachedSourcePois,
   loadCachedWeather,
   loadCacheMeta,
   saveCachedCategoryPois,
+  saveCachedSourcePois,
   saveCachedWeather,
   saveCacheMeta,
 } from '../dataCache';
@@ -32,8 +36,26 @@ describe('dataCache & cacheAllStockholmData', () => {
     expect(loadedIca).toHaveLength(1);
     expect(loadedIca![0].name).toBe('ICA Test');
 
+    await saveCachedSourcePois('wikipedia', [
+      {
+        id: 'wiki-999',
+        name: 'Drottningholm Palace',
+        category: 'museum_historic',
+        lat: 59.3217,
+        lng: 17.8868,
+        source: 'wikipedia',
+      },
+    ]);
+    expect((await loadCachedSourcePois('wikipedia'))?.length).toBe(1);
+    expect(CACHE_TTL_DAYS).toBe(60);
+    expect(isCacheFresh(new Date().toISOString())).toBe(true);
+    expect(
+      isCacheFresh(new Date(Date.now() - 61 * 24 * 60 * 60 * 1000).toISOString())
+    ).toBe(false);
+
     const all = await loadAllCachedPois();
     expect(all.some((p) => p.id === 'test-ica-1')).toBe(true);
+    expect(all.some((p) => p.id === 'wiki-999')).toBe(true);
 
     await saveCacheMeta({
       cachedAt: '2026-12-12T00:00:00.000Z',
@@ -66,20 +88,27 @@ describe('dataCache & cacheAllStockholmData', () => {
     expect(await loadCachedWeather()).toBeNull();
   });
 
-  it('cacheAllStockholmData caches all 20 categories and reports progress', async () => {
+  it('cacheAllStockholmData caches all 22 categories plus Wikipedia and SL with 60-day TTL', async () => {
     const mockFetch = vi.fn(async (url: string) => {
-      if (String(url).includes('open-meteo')) {
+      const s = String(url);
+      if (s.includes('wikipedia.org')) {
         return {
           ok: true,
           json: async () => ({
-            current: {
-              temperature_2m: 3,
-              apparent_temperature: 1,
-              precipitation: 0,
-              wind_speed_10m: 8,
-              weather_code: 0,
+            query: {
+              geosearch: [
+                { pageid: 101, title: 'Vasa Museum', lat: 59.328, lon: 18.0914 },
+              ],
             },
           }),
+        } as Response;
+      }
+      if (s.includes('transport.integration.sl.se')) {
+        return {
+          ok: true,
+          json: async () => [
+            { id: 9001, name: 'Slussen', lat: 59.3204, lon: 18.0722 },
+          ],
         } as Response;
       }
       return {
@@ -91,14 +120,17 @@ describe('dataCache & cacheAllStockholmData', () => {
     const progressCalls: number[] = [];
     const meta = await cacheAllStockholmData(
       (p) => progressCalls.push(p.completed),
-      mockFetch as unknown as typeof fetch
+      mockFetch as unknown as typeof fetch,
+      { politeDelayMs: 0 }
     );
 
     expect(meta.categoriesCached).toBe(22);
     expect(meta.totalCategories).toBe(22);
     expect(meta.suburbsCount).toBe(70);
+    expect(meta.ttlDays).toBe(60);
+    expect(meta.sourcesCached).toEqual(['OpenStreetMap', 'Wikipedia', 'SL']);
     expect(meta.stationsCount).toBeGreaterThanOrEqual(90);
-    expect(progressCalls[progressCalls.length - 1]).toBe(22);
+    expect(progressCalls[progressCalls.length - 1]).toBe(24);
     expect((await loadCacheMeta())?.categoriesCached).toBe(22);
   });
 });

@@ -39,7 +39,7 @@ export function AdjacentCompass({
       <button
         type="button"
         onClick={() => onToggleNeighborhood(item.hood)}
-        className="max-w-full truncate rounded-full border px-2 py-0.5 text-[10px] font-medium cursor-pointer transition-colors"
+        className="inline-flex items-center max-w-full rounded-full border px-2 py-0.5 text-[10px] font-medium cursor-pointer transition-colors"
         style={{
           backgroundColor: selected ? 'var(--accent-soft)' : 'var(--bg-surface)',
           borderColor: selected ? 'var(--accent)' : 'var(--border-subtle)',
@@ -47,7 +47,8 @@ export function AdjacentCompass({
         }}
         title={`Toggle ${item.hood.name} (${item.distanceKm.toFixed(1)} km ${item.direction})`}
       >
-        {item.hood.name}
+        <span className="truncate">{item.hood.name}</span>
+        <span className="opacity-65 ml-0.5 shrink-0">({item.direction})</span>
       </button>
     );
   }

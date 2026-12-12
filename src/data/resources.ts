@@ -102,4 +102,25 @@ export const OFFICIAL_CITATIONS: ResourceLink[] = [
     tag: 'Map & POIs',
     description: 'Free open map tiles and place data powering ICA, Hemköp, Coop, gyms, salons, parks, schools, and lifestyle layers.',
   },
+  {
+    name: 'Wikipedia — Stockholm Landmarks & GeoSearch',
+    url: 'https://en.wikipedia.org/wiki/Stockholm',
+    category: 'citation',
+    tag: 'Landmarks & Culture',
+    description: 'Free Wikimedia GeoSearch API providing coordinates and English summaries for Stockholm museums, parks, palaces, and historic sites.',
+  },
+  {
+    name: 'SL Open Transport Data (Trafiklab)',
+    url: 'https://www.trafiklab.se/api/our-apis/sl/',
+    category: 'citation',
+    tag: 'Transit API',
+    description: 'Official Greater Stockholm public transport stop and station directory for commuter rail, trams, buses, and ferry piers.',
+  },
+  {
+    name: 'Open-Meteo — Stockholm Live Weather',
+    url: 'https://open-meteo.com/en/docs#latitude=59.3293&longitude=18.0686&timezone=Europe%2FStockholm',
+    category: 'citation',
+    tag: 'Live Weather',
+    description: 'Free open-source weather forecast API supplying Stockholm temperature, wind gusts, daylight hours, snow depth, and hourly outlook.',
+  },
 ];

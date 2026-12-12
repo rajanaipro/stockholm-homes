@@ -22,10 +22,18 @@ describe('AssistantPanel', () => {
       />
     );
 
-    expect(screen.getByText('Local AI: Disabled')).toBeInTheDocument();
+    const pillBtn = screen.getByRole('button', { name: /Local AI: Disabled/i });
+    expect(pillBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /Download Local AI/i })).not.toBeInTheDocument();
+
+    fireEvent.click(pillBtn);
+    expect(pillBtn).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: /Download Local AI/i })).toBeInTheDocument();
     // Should not offer any model dropdown/choice
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+
+    fireEvent.click(pillBtn);
+    expect(pillBtn).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(screen.getByRole('button', { name: 'Hornstull station exits & amenities' }));
 

@@ -83,6 +83,235 @@ export interface RetrievedAssistantResult {
   matchedStationId?: string;
 }
 
+const SUBURB_ALIASES: Array<{ keyword: string; hoodId: string }> = [
+  // Inner City
+  { keyword: 'norrmalm', hoodId: 'vasastan' },
+  { keyword: 'centralen', hoodId: 'vasastan' },
+  { keyword: 'hotorget', hoodId: 'vasastan' },
+  { keyword: 'hagastaden', hoodId: 'vasastan' },
+  { keyword: 'birkastan', hoodId: 'vasastan' },
+  { keyword: 'st eriksplan', hoodId: 'vasastan' },
+  { keyword: 'odenplan', hoodId: 'vasastan' },
+  { keyword: 'gamla stan', hoodId: 'sodermalm' },
+  { keyword: 'old town', hoodId: 'sodermalm' },
+  { keyword: 'slussen', hoodId: 'sodermalm' },
+  { keyword: 'sofo', hoodId: 'sodermalm' },
+  { keyword: 'soder', hoodId: 'sodermalm' },
+  { keyword: 'medis', hoodId: 'sodermalm' },
+  { keyword: 'medborgarplatsen', hoodId: 'sodermalm' },
+  { keyword: 'skanstull', hoodId: 'sodermalm' },
+  { keyword: 'mariatorget', hoodId: 'sodermalm' },
+  { keyword: 'tanto', hoodId: 'hornstull' },
+  { keyword: 'hornsberg', hoodId: 'kristineberg' },
+  { keyword: 'fridhemsplan', hoodId: 'kungsholmen' },
+  { keyword: 'lindhagen', hoodId: 'stadshagen' },
+  { keyword: 'essingen', hoodId: 'fredhall' },
+  { keyword: 'djurgarden', hoodId: 'ostermalm' },
+  { keyword: 'karlaplan', hoodId: 'ostermalm' },
+  { keyword: 'stureplan', hoodId: 'ostermalm' },
+  { keyword: 'frihamnen', hoodId: 'gardet' },
+  { keyword: 'norra djurgardsstaden', hoodId: 'hjorthagen' },
+  { keyword: 'ropsten', hoodId: 'hjorthagen' },
+
+  // Red North & North
+  { keyword: 'stocksund', hoodId: 'danderyd' },
+  { keyword: 'djursholm', hoodId: 'danderyd' },
+  { keyword: 'morby', hoodId: 'danderyd' },
+  { keyword: 'enebyberg', hoodId: 'danderyd' },
+  { keyword: 'frescati', hoodId: 'bergshamra' },
+  { keyword: 'universitetet', hoodId: 'bergshamra' },
+  { keyword: 'ulriksdal', hoodId: 'bergshamra' },
+  { keyword: 'hagaparken', hoodId: 'bergshamra' },
+  { keyword: 'roslags nasby', hoodId: 'taby' },
+  { keyword: 'nasbypark', hoodId: 'taby' },
+  { keyword: 'arninge', hoodId: 'taby' },
+  { keyword: 'helenelund', hoodId: 'sollentuna' },
+  { keyword: 'haggvik', hoodId: 'sollentuna' },
+  { keyword: 'edsberg', hoodId: 'sollentuna' },
+  { keyword: 'rotebro', hoodId: 'sollentuna' },
+  { keyword: 'norrviken', hoodId: 'sollentuna' },
+  { keyword: 'tureberg', hoodId: 'sollentuna' },
+  { keyword: 'vasby', hoodId: 'upplands-vasby' },
+  { keyword: 'runby', hoodId: 'upplands-vasby' },
+  { keyword: 'arlanda', hoodId: 'upplands-vasby' },
+
+  // Red South & Southwest
+  { keyword: 'liljeholmskajen', hoodId: 'liljeholmen' },
+  { keyword: 'marievik', hoodId: 'liljeholmen' },
+  { keyword: 'arstadal', hoodId: 'liljeholmen' },
+  { keyword: 'ekensberg', hoodId: 'grondal' },
+  { keyword: 'vinterviken', hoodId: 'aspudden' },
+  { keyword: 'kransen', hoodId: 'midsommarkransen' },
+  { keyword: 'konstfack', hoodId: 'telefonplan' },
+  { keyword: 'hagersten', hoodId: 'hagerstensasen' },
+  { keyword: 'axelsberg', hoodId: 'ornsberg' },
+  { keyword: 'langbro', hoodId: 'fruangen' },
+  { keyword: 'segeltorp', hoodId: 'fruangen' },
+  { keyword: 'kungens kurva', hoodId: 'skarholmen' },
+  { keyword: 'heron city', hoodId: 'skarholmen' },
+  { keyword: 'skhlm', hoodId: 'skarholmen' },
+  { keyword: 'varby', hoodId: 'varberg' },
+  { keyword: 'masmo', hoodId: 'varberg' },
+  { keyword: 'fittja', hoodId: 'alby' },
+  { keyword: 'hallunda', hoodId: 'norsborg' },
+  { keyword: 'slagsta', hoodId: 'norsborg' },
+  { keyword: 'subtopia', hoodId: 'alby' },
+  { keyword: 'flemingsberg', hoodId: 'huddinge' },
+  { keyword: 'stuvsta', hoodId: 'huddinge' },
+  { keyword: 'trangsund', hoodId: 'huddinge' },
+  { keyword: 'skogas', hoodId: 'huddinge' },
+  { keyword: 'tullinge', hoodId: 'tumba' },
+  { keyword: 'uttran', hoodId: 'tumba' },
+  { keyword: 'hagelby', hoodId: 'tumba' },
+  { keyword: 'tom tits', hoodId: 'sodertalje' },
+  { keyword: 'ostertalje', hoodId: 'sodertalje' },
+
+  // Green West & Northwest
+  { keyword: 'bromma', hoodId: 'brommaplan' },
+  { keyword: 'bromma blocks', hoodId: 'brommaplan' },
+  { keyword: 'ulvsunda', hoodId: 'alvik' },
+  { keyword: 'akeshov', hoodId: 'brommaplan' },
+  { keyword: 'angby', hoodId: 'blackeberg' },
+  { keyword: 'stora mossen', hoodId: 'abrahamsberg' },
+  { keyword: 'islandstorget', hoodId: 'blackeberg' },
+  { keyword: 'nockeby', hoodId: 'alvik' },
+  { keyword: 'appelviken', hoodId: 'alvik' },
+  { keyword: 'alsten', hoodId: 'alvik' },
+  { keyword: 'traneberg', hoodId: 'alvik' },
+  { keyword: 'minneberg', hoodId: 'alvik' },
+  { keyword: 'mariehall', hoodId: 'sundbyberg' },
+  { keyword: 'annendal', hoodId: 'sundbyberg' },
+  { keyword: 'grimsta', hoodId: 'vallingby' },
+  { keyword: 'racksta', hoodId: 'vallingby' },
+  { keyword: 'johannelund', hoodId: 'vallingby' },
+  { keyword: 'hasselby gard', hoodId: 'hasselby' },
+  { keyword: 'hasselby strand', hoodId: 'hasselby' },
+  { keyword: 'lovsta', hoodId: 'hasselby' },
+  { keyword: 'riddersvik', hoodId: 'hasselby' },
+  { keyword: 'barkarby', hoodId: 'jarfalla' },
+  { keyword: 'jakobsberg', hoodId: 'jarfalla' },
+  { keyword: 'kallhall', hoodId: 'jarfalla' },
+  { keyword: 'veddesta', hoodId: 'jarfalla' },
+  { keyword: 'gorvaln', hoodId: 'jarfalla' },
+
+  // Green South & Southeast
+  { keyword: 'sjostad', hoodId: 'hammarby-sjostad' },
+  { keyword: 'hammarby', hoodId: 'hammarby-sjostad' },
+  { keyword: 'luma', hoodId: 'hammarby-sjostad' },
+  { keyword: 'henriksdal', hoodId: 'hammarby-sjostad' },
+  { keyword: 'hammarbybacken', hoodId: 'hammarby-sjostad' },
+  { keyword: 'arsta', hoodId: 'enskede' },
+  { keyword: 'globen', hoodId: 'enskede' },
+  { keyword: 'gullmarsplan', hoodId: 'enskede' },
+  { keyword: 'johanneshov', hoodId: 'enskede' },
+  { keyword: 'stureby', hoodId: 'enskede' },
+  { keyword: 'svedmyra', hoodId: 'enskede' },
+  { keyword: 'blasut', hoodId: 'hammarbyhojden' },
+  { keyword: 'sandsborg', hoodId: 'enskede' },
+  { keyword: 'tallkrogen', hoodId: 'hokarangen' },
+  { keyword: 'skogskyrkogarden', hoodId: 'karrtorp' },
+  { keyword: 'gubbangen', hoodId: 'hokarangen' },
+  { keyword: 'bagis', hoodId: 'bagarmossen' },
+  { keyword: 'nackareservatet', hoodId: 'bagarmossen' },
+  { keyword: 'flaten', hoodId: 'skarpnack' },
+  { keyword: 'farsta strand', hoodId: 'farsta' },
+  { keyword: 'fagersjo', hoodId: 'farsta' },
+  { keyword: 'bandhagen', hoodId: 'hogdalen' },
+  { keyword: 'ragsved', hoodId: 'hagsatra' },
+  { keyword: 'alvsjo', hoodId: 'hagsatra' },
+  { keyword: 'ormkarr', hoodId: 'hagsatra' },
+  { keyword: 'solberga', hoodId: 'telefonplan' },
+
+  // Blue Line
+  { keyword: 'solna', hoodId: 'solna-centrum' },
+  { keyword: 'solna strand', hoodId: 'huvudsta' },
+  { keyword: 'arenastaden', hoodId: 'solna-centrum' },
+  { keyword: 'mall of scandinavia', hoodId: 'solna-centrum' },
+  { keyword: 'frosunda', hoodId: 'solna-centrum' },
+  { keyword: 'hagalund', hoodId: 'solna-centrum' },
+  { keyword: 'vastra', hoodId: 'vastra-skogen' },
+  { keyword: 'sumpan', hoodId: 'sundbyberg' },
+  { keyword: 'ursvik', hoodId: 'rissne' },
+  { keyword: 'spanga', hoodId: 'tensta' },
+  { keyword: 'jarva', hoodId: 'kista' },
+  { keyword: 'kista galleria', hoodId: 'kista' },
+  { keyword: 'akalla by', hoodId: 'akalla' },
+
+  // East & Southeast Greater Stockholm
+  { keyword: 'sickla', hoodId: 'nacka' },
+  { keyword: 'nacka strand', hoodId: 'nacka' },
+  { keyword: 'nacka forum', hoodId: 'nacka' },
+  { keyword: 'finnboda', hoodId: 'nacka' },
+  { keyword: 'kvarnholmen', hoodId: 'nacka' },
+  { keyword: 'saltsjobaden', hoodId: 'nacka' },
+  { keyword: 'orminge', hoodId: 'nacka' },
+  { keyword: 'alta', hoodId: 'tyreso' },
+  { keyword: 'fisksatra', hoodId: 'nacka' },
+  { keyword: 'torsvik', hoodId: 'lidingo' },
+  { keyword: 'larsberg', hoodId: 'lidingo' },
+  { keyword: 'dalenum', hoodId: 'lidingo' },
+  { keyword: 'gashaga', hoodId: 'lidingo' },
+  { keyword: 'millesgarden', hoodId: 'lidingo' },
+  { keyword: 'sticklinge', hoodId: 'lidingo' },
+  { keyword: 'bollmora', hoodId: 'tyreso' },
+  { keyword: 'tyresta', hoodId: 'tyreso' },
+  { keyword: 'trollbacken', hoodId: 'tyreso' },
+  { keyword: 'handen', hoodId: 'haninge' },
+  { keyword: 'vega', hoodId: 'haninge' },
+  { keyword: 'brandbergen', hoodId: 'haninge' },
+  { keyword: 'jordbro', hoodId: 'haninge' },
+  { keyword: 'vasterhaninge', hoodId: 'haninge' },
+  { keyword: 'vendelso', hoodId: 'haninge' },
+  { keyword: 'dalaro', hoodId: 'haninge' },
+  { keyword: 'port 73', hoodId: 'haninge' },
+];
+
+const FUZZY_STOP_WORDS = new Set([
+  'about',
+  'stockholm',
+  'suburb',
+  'suburbs',
+  'station',
+  'stations',
+  'where',
+  'there',
+  'which',
+  'winter',
+  'commute',
+  'events',
+  'parks',
+  'things',
+  'hours',
+  'opening',
+  'around',
+  'nearby',
+  'places',
+  'compare',
+  'areas',
+  'green',
+  'center',
+  'central',
+]);
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const tmp = dp[j];
+      dp[j] =
+        a[i - 1] === b[j - 1]
+          ? prev
+          : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = tmp;
+    }
+  }
+  return dp[n];
+}
+
 function matchNeighborhoods(norm: string): Neighborhood[] {
   const matches: Neighborhood[] = [];
   for (const hood of NEIGHBORHOODS) {
@@ -92,10 +321,54 @@ function matchNeighborhoods(norm: string): Neighborhood[] {
       matches.push(hood);
     }
   }
-  if (matches.length === 0 && norm.includes('sjostad')) {
-    const hs = NEIGHBORHOODS.find((h) => h.id === 'hammarby-sjostad');
-    if (hs) matches.push(hs);
+
+  if (matches.length === 0) {
+    for (const alias of SUBURB_ALIASES) {
+      if (new RegExp(`\\b${alias.keyword}\\b`).test(norm)) {
+        const hood = NEIGHBORHOODS.find((h) => h.id === alias.hoodId);
+        if (hood && !matches.includes(hood)) matches.push(hood);
+      }
+    }
   }
+
+  if (matches.length === 0) {
+    for (const hood of NEIGHBORHOODS) {
+      if (hood.municipality === 'Stockholms stad') continue;
+      const normMuni = normalizeQuery(hood.municipality);
+      if (normMuni.length >= 4 && new RegExp(`\\b${normMuni}\\b`).test(norm)) {
+        matches.push(hood);
+      }
+    }
+  }
+
+  if (matches.length === 0) {
+    const words = norm.split(' ').filter((w) => w.length >= 5 && !FUZZY_STOP_WORDS.has(w));
+    // Prefix match (e.g. "bromma" -> Brommaplan, "midsommar" -> Midsommarkransen)
+    for (const w of words) {
+      const prefixHood = NEIGHBORHOODS.find((h) => normalizeQuery(h.name).startsWith(w));
+      if (prefixHood && !matches.includes(prefixHood)) {
+        matches.push(prefixHood);
+      }
+    }
+    if (matches.length === 0) {
+      let bestHood: Neighborhood | null = null;
+      let bestDist = Infinity;
+      for (const w of words) {
+        const maxDist = w.length >= 8 ? 2 : 1;
+        for (const hood of NEIGHBORHOODS) {
+          const normName = normalizeQuery(hood.name);
+          if (Math.abs(w.length - normName.length) > maxDist) continue;
+          const d = levenshtein(w, normName);
+          if (d <= maxDist && d < bestDist) {
+            bestDist = d;
+            bestHood = hood;
+          }
+        }
+      }
+      if (bestHood) matches.push(bestHood);
+    }
+  }
+
   return matches;
 }
 
@@ -268,16 +541,28 @@ export function retrieveAssistantResponse(
     }
   }
 
-  // Follow-up context inheritance when no place is named
-  if (matchedHoods.length === 0 && matchedStations.length === 0) {
+  const isCityWideQuery =
+    /\b(best|top|which|all|cheapest|safest|sheltered|winter)\b.*\b(suburbs?|areas?|neighborhoods?|neighbourhoods?)\b/i.test(
+      norm
+    );
+
+  // Follow-up context inheritance when no place is named (skip for city-wide questions)
+  let usedImplicitFallback = false;
+  if (matchedHoods.length === 0 && matchedStations.length === 0 && !isCityWideQuery) {
     if (ctx.lastStationId && wantsStation) {
       const st = METRO_STATIONS.find((s) => s.id === ctx.lastStationId);
-      if (st) matchedStations = [st];
+      if (st) {
+        matchedStations = [st];
+        usedImplicitFallback = true;
+      }
     }
-    const fallbackHoodId = ctx.lastNeighborhoodId || ctx.selectedNeighborhoodIds[0];
+    const fallbackHoodId = ctx.selectedNeighborhoodIds[0] || ctx.lastNeighborhoodId;
     if (fallbackHoodId && matchedStations.length === 0) {
       const hood = NEIGHBORHOODS.find((h) => h.id === fallbackHoodId);
-      if (hood) matchedHoods = [hood];
+      if (hood) {
+        matchedHoods = [hood];
+        usedImplicitFallback = true;
+      }
     }
   }
 
@@ -556,19 +841,48 @@ export function retrieveAssistantResponse(
         `I turned on the ${nonTransitCategories.map((c) => POI_CATEGORY_META[c].label).join(' & ')} layer on the map so you can inspect live places around ${primaryHood?.name ?? primaryStation?.name}.`
       );
     }
+  } else if (nonTransitCategories.length > 0) {
+    const words = norm.split(' ').filter((w) => w.length >= 4 && !FUZZY_STOP_WORDS.has(w));
+    const catPois = poiPool.filter((p) => nonTransitCategories.includes(p.category));
+    const textMatched = catPois.filter((p) => {
+      const haystack = normalizeQuery(`${p.name} ${p.address ?? ''}`);
+      return words.some((w) => haystack.includes(w));
+    });
+    const results = (textMatched.length > 0 ? textMatched : catPois).slice(0, 6);
+    if (results.length > 0) {
+      facts.push({
+        title: `Stockholm POIs (${nonTransitCategories.map((c) => POI_CATEGORY_META[c].label).join(', ')})`,
+        items: results.map((p) => {
+          const hours = p.openingHours
+            ? `OSM Hours: ${p.openingHours}`
+            : p.typicalHours ?? 'Hours not listed (verify on Google Maps)';
+          return `${p.name} (${POI_CATEGORY_META[p.category].shortLabel})${p.address ? ` — ${p.address}` : ''} · ${hours}`;
+        }),
+        links: results.slice(0, 3).map((p) => ({
+          label: `${p.name} (Maps)`,
+          url: buildGoogleMapsPlaceUrl(p),
+        })),
+      });
+      answerParts.push(
+        `Matching Stockholm places: ${results
+          .slice(0, 3)
+          .map((p) => `${p.name}${p.address ? ` (${p.address})` : ''}`)
+          .join('; ')}.`
+      );
+    }
   }
 
   // Fallback if query didn't match any suburb, station, or POI category
   if (facts.length === 0) {
     return {
       instantAnswer:
-        'Try asking about any of the 32 Stockholm suburbs (like Vasastan, Hornstull, Alvik, or Liljeholmen), a Red/Green metro station (exits, platform shelter, amenities), or local POIs (gyms, ICA, parks, museums, opening hours).',
+        `Try asking about any of the ${NEIGHBORHOODS.length} Stockholm suburbs (like Vasastan, Hornstull, Alvik, or Liljeholmen), a Red/Green/Blue metro station (exits, platform shelter, amenities), or local POIs (gyms, ICA, parks, museums, opening hours).`,
       facts: [
         {
           title: 'What I can answer from local Stockholm data',
           items: [
-            'Station exits, underground vs. open-air platforms, elevators, and amenities (48+ Red & Green stations).',
-            'Suburb safety summaries, rent ranges, parks, culture, and annual events (all 32 suburbs).',
+            `Station exits, underground vs. open-air platforms, elevators, and amenities (${METRO_STATIONS.length} Red, Green & Blue stations).`,
+            `Suburb safety summaries, rent ranges, parks, culture, and annual events (all ${NEIGHBORHOODS.length} suburbs).`,
             'Nearby supermarkets, gyms, libraries, malls, museums, and typical/OSM opening hours.',
           ],
         },
@@ -581,7 +895,7 @@ export function retrieveAssistantResponse(
   const summaryLabels: string[] = [];
   const actions: AssistantAction = { summaryLabels };
 
-  if (matchedHoods.length > 0) {
+  if (matchedHoods.length > 0 && !(usedImplicitFallback && ctx.selectedNeighborhoodIds.length === 0)) {
     actions.focusNeighborhoodIds = matchedHoods.map((h) => h.id);
     actions.highlightNeighborhoodId = matchedHoods[0].id;
     summaryLabels.push(`Map & Card: ${matchedHoods.map((h) => h.name).join(', ')}`);

@@ -6,7 +6,6 @@ import {
   Castle,
   Clock,
   Crosshair,
-  Database,
   Dumbbell,
   Film,
   GraduationCap,
@@ -15,7 +14,6 @@ import {
   MapPin,
   Pill,
   Plane,
-  RefreshCw,
   RotateCcw,
   Scissors,
   Ship,
@@ -27,12 +25,9 @@ import {
   Store,
   TrainFront,
   TramFront,
-  Trash2,
   Trees,
   UtensilsCrossed,
 } from 'lucide-react';
-import type { CacheAllProgress } from '../lib/overpass';
-import type { DataCacheMeta } from '../lib/dataCache';
 import {
   POI_CATEGORY_META,
   PRIMARY_POI_CATEGORIES,
@@ -80,11 +75,6 @@ export interface LayerControlsProps {
   isPickingOffice: boolean;
   poiStatus: 'idle' | 'loading' | 'ready';
   usedFallback: boolean;
-  dataCacheMeta?: DataCacheMeta | null;
-  isCachingAll?: boolean;
-  cacheProgress?: CacheAllProgress | null;
-  onCacheAllData?: () => void;
-  onClearDataCache?: () => void;
 }
 
 export function LayerControls({
@@ -102,11 +92,6 @@ export function LayerControls({
   isPickingOffice,
   poiStatus,
   usedFallback,
-  dataCacheMeta = null,
-  isCachingAll = false,
-  cacheProgress = null,
-  onCacheAllData,
-  onClearDataCache,
 }: LayerControlsProps) {
   return (
     <div className="space-y-5 p-4">
@@ -388,82 +373,6 @@ export function LayerControls({
             </div>
           </div>
         </div>
-
-        {/* One-Time Local Data Cache */}
-        {onCacheAllData && (
-          <div
-            className="rounded-lg border p-2.5 space-y-2"
-            style={{
-              backgroundColor: 'var(--bg-muted)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
-                <Database className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                Local Stockholm Cache
-              </span>
-              {dataCacheMeta && (
-                <span className="text-[10px] font-semibold" style={{ color: 'var(--sl-green)' }}>
-                  {dataCacheMeta.totalPois.toLocaleString()} POIs saved
-                </span>
-              )}
-            </div>
-            <p className="text-[10px] leading-snug" style={{ color: 'var(--text-muted)' }}>
-              {dataCacheMeta
-                ? `Cached ${dataCacheMeta.suburbsCount} suburbs, ${dataCacheMeta.stationsCount} metro stations (${dataCacheMeta.stationDetailsCount} guides) & ${dataCacheMeta.totalPois.toLocaleString()} POIs in browser storage.`
-                : 'Save all 22 POI categories, 46 suburbs & 100 stations locally once for fast lookups.'}
-            </p>
-            {isCachingAll && cacheProgress && (
-              <div className="space-y-1">
-                <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-surface)' }}>
-                  <div
-                    className="h-full transition-all duration-200"
-                    style={{
-                      width: `${Math.round((cacheProgress.completed / cacheProgress.total) * 100)}%`,
-                      backgroundColor: 'var(--accent)',
-                    }}
-                  />
-                </div>
-                <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                  Caching {cacheProgress.completed}/{cacheProgress.total}: {POI_CATEGORY_META[cacheProgress.currentCategory].shortLabel}…
-                </div>
-              </div>
-            )}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isCachingAll}
-                onClick={onCacheAllData}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer disabled:opacity-50"
-                style={{ backgroundColor: 'var(--accent)' }}
-              >
-                <RefreshCw className={`w-3 h-3 ${isCachingAll ? 'animate-spin' : ''}`} />
-                {isCachingAll
-                  ? 'Caching…'
-                  : dataCacheMeta
-                    ? 'Refresh All Cached Data'
-                    : 'Cache All POIs & Details'}
-              </button>
-              {dataCacheMeta && onClearDataCache && !isCachingAll && (
-                <button
-                  type="button"
-                  onClick={onClearDataCache}
-                  aria-label="Clear cached Stockholm data"
-                  className="inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  <Trash2 className="w-3 h-3" />
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </section>
     </div>
   );

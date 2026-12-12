@@ -88,15 +88,8 @@ export default function App() {
   const [selectedPoiGroups, setSelectedPoiGroups] = useState<PoiFilterGroupId[]>([]);
   const [selectedPoiCategories, setSelectedPoiCategories] = useState<PoiCategory[]>([]);
 
-  const [activeCategories, setActiveCategories] = useState<PoiCategory[]>([
-    'ica',
-    'gym',
-    'salon',
-    'train_station',
-    'tram_stop',
-    'bus_stop',
-  ]);
-  const [pois, setPois] = useState<PoiItem[]>(FALLBACK_POIS);
+  const [activeCategories, setActiveCategories] = useState<PoiCategory[]>([]);
+  const [pois, setPois] = useState<PoiItem[]>([]);
   const [poiStatus, setPoiStatus] = useState<'idle' | 'loading' | 'ready'>('ready');
   const [usedFallback, setUsedFallback] = useState(false);
 
@@ -151,12 +144,35 @@ export default function App() {
     };
   }, []);
 
-  async function handleCacheAllData() {
+  const cacheAbortRef = useRef<AbortController | null>(null);
+
+  async function handleCacheAllData(forceRefresh = false) {
     if (isCachingAll) return;
+    const controller = new AbortController();
+    cacheAbortRef.current = controller;
     setIsCachingAll(true);
-    setCacheProgress({ completed: 0, total: 22, currentCategory: 'ica' });
+    setCacheProgress({
+      completed: 0,
+      total: 24,
+      currentCategory: 'ica',
+      stageLabel: 'Starting polite multi-source sync…',
+    });
     try {
-      const meta = await cacheAllStockholmData((p) => setCacheProgress(p));
+      const meta = await cacheAllStockholmData(
+        (p) => setCacheProgress(p),
+        fetch,
+        {
+          signal: controller.signal,
+          forceRefresh,
+          onIncrementalPois: (partial) => setCachedAllPois(partial),
+        }
+      );
+      if (controller.signal.aborted) {
+        const saved = await loadAllCachedPois();
+        if (saved.length > 0) setCachedAllPois(saved);
+        showToast('Caching paused — already-saved data is kept for resume.');
+        return;
+      }
       const all = await loadAllCachedPois();
       setCachedAllPois(all);
       setDataCacheMeta(meta);
@@ -164,12 +180,17 @@ export default function App() {
       setPois(refreshed.pois);
       setUsedFallback(refreshed.usedFallback);
       showToast(
-        `Cached ${meta.totalPois.toLocaleString()} POIs, ${meta.suburbsCount} suburbs & ${meta.stationsCount} stations locally.`
+        `Cached ${meta.totalPois.toLocaleString()} POIs (60-day cache: OSM, Wikipedia & SL) across ${meta.suburbsCount} suburbs.`
       );
     } finally {
+      cacheAbortRef.current = null;
       setIsCachingAll(false);
       setCacheProgress(null);
     }
+  }
+
+  function handleCancelCacheAll() {
+    cacheAbortRef.current?.abort();
   }
 
   async function handleClearDataCache() {
@@ -181,8 +202,8 @@ export default function App() {
   }
 
   const allKnownPois = useMemo(() => {
-    if (cachedAllPois.length === 0) return pois;
     const map = new Map<string, PoiItem>();
+    for (const p of FALLBACK_POIS) map.set(p.id, p);
     for (const p of cachedAllPois) map.set(p.id, p);
     for (const p of pois) map.set(p.id, p);
     return Array.from(map.values());
@@ -553,11 +574,25 @@ export default function App() {
     });
 
     if (actions.focusNeighborhoodIds && actions.focusNeighborhoodIds.length > 0) {
+      const anyHidden = actions.focusNeighborhoodIds.some(
+        (id) => !filteredNeighborhoodIds.includes(id)
+      );
+      if (anyHidden) {
+        setAreaSearch('');
+        setSelectedCorridors([]);
+        setSelectedTimeBands([]);
+        setSelectedPoiGroups([]);
+        setSelectedPoiCategories([]);
+      }
       setSelectedNeighborhoodIds(actions.focusNeighborhoodIds);
       setActiveTab('areas');
-      setHighlightedNeighborhoodId(
-        actions.highlightNeighborhoodId ?? actions.focusNeighborhoodIds[0]
-      );
+      const targetId = actions.highlightNeighborhoodId ?? actions.focusNeighborhoodIds[0];
+      if (highlightedNeighborhoodId === targetId) {
+        setHighlightedNeighborhoodId(null);
+        setTimeout(() => setHighlightedNeighborhoodId(targetId), 0);
+      } else {
+        setHighlightedNeighborhoodId(targetId);
+      }
     }
     if (actions.enablePoiCategories && actions.enablePoiCategories.length > 0) {
       setActiveCategories((prev) =>
@@ -879,11 +914,6 @@ export default function App() {
                   isPickingOffice={pickMode === 'office'}
                   poiStatus={poiStatus}
                   usedFallback={usedFallback}
-                  dataCacheMeta={dataCacheMeta}
-                  isCachingAll={isCachingAll}
-                  cacheProgress={cacheProgress}
-                  onCacheAllData={() => void handleCacheAllData()}
-                  onClearDataCache={() => void handleClearDataCache()}
                 />
               )}
 
@@ -1036,7 +1066,11 @@ export default function App() {
             canUndoView={Boolean(undoSnapshot)}
             onLlmStateChange={(s) => setLlmEnabled(s.isEnabled)}
             cachedPoisCount={dataCacheMeta?.totalPois ?? cachedAllPois.length}
-            onCacheAllData={() => void handleCacheAllData()}
+            dataCacheMeta={dataCacheMeta}
+            cacheProgress={cacheProgress}
+            onCacheAllData={() => void handleCacheAllData(Boolean(dataCacheMeta))}
+            onCancelCacheAll={handleCancelCacheAll}
+            onClearDataCache={() => void handleClearDataCache()}
             isCachingAll={isCachingAll}
           />
 

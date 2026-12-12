@@ -167,7 +167,7 @@ export interface PoiItem extends LatLng {
   openingHours?: string;
   typicalHours?: string;
   highlights?: string;
-  source: 'osm' | 'fallback';
+  source: 'osm' | 'wikipedia' | 'sl' | 'fallback';
 }
 
 export type StationPlatformType = 'underground' | 'open-air' | 'covered-surface' | 'mixed';

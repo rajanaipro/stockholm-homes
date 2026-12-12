@@ -28,6 +28,16 @@ export const ALL_POI_CATEGORIES: PoiCategory[] = [
   'museum_historic',
 ];
 
+export const CACHE_TTL_DAYS = 60;
+export const CACHE_TTL_MS = CACHE_TTL_DAYS * 24 * 60 * 60 * 1000;
+
+export function isCacheFresh(cachedAt?: string, ttlMs = CACHE_TTL_MS): boolean {
+  if (!cachedAt) return false;
+  const ts = Date.parse(cachedAt);
+  if (Number.isNaN(ts)) return false;
+  return Date.now() - ts < ttlMs;
+}
+
 export interface DataCacheMeta {
   cachedAt: string;
   categoriesCached: number;
@@ -36,6 +46,8 @@ export interface DataCacheMeta {
   suburbsCount: number;
   stationsCount: number;
   stationDetailsCount: number;
+  sourcesCached?: string[];
+  ttlDays?: number;
 }
 
 const memoryFallback = new Map<string, unknown>();
@@ -115,9 +127,14 @@ async function kvClear(): Promise<void> {
   });
 }
 
-export async function loadCachedCategoryPois(category: PoiCategory): Promise<PoiItem[] | null> {
+export async function loadCachedCategoryPois(
+  category: PoiCategory,
+  ignoreExpiry = false
+): Promise<PoiItem[] | null> {
   const record = await kvGet<{ items: PoiItem[]; cachedAt: string }>(`pois:${category}`);
-  return Array.isArray(record?.items) ? record.items : null;
+  if (!Array.isArray(record?.items)) return null;
+  if (!ignoreExpiry && !isCacheFresh(record.cachedAt)) return null;
+  return record.items;
 }
 
 export async function saveCachedCategoryPois(
@@ -130,15 +147,43 @@ export async function saveCachedCategoryPois(
   });
 }
 
+export type ExternalPoiSourceKey = 'wikipedia' | 'sl';
+
+export async function loadCachedSourcePois(
+  source: ExternalPoiSourceKey,
+  ignoreExpiry = false
+): Promise<PoiItem[] | null> {
+  const record = await kvGet<{ items: PoiItem[]; cachedAt: string }>(`source:${source}`);
+  if (!Array.isArray(record?.items)) return null;
+  if (!ignoreExpiry && !isCacheFresh(record.cachedAt)) return null;
+  return record.items;
+}
+
+export async function saveCachedSourcePois(
+  source: ExternalPoiSourceKey,
+  items: PoiItem[]
+): Promise<void> {
+  await kvSet(`source:${source}`, {
+    items,
+    cachedAt: new Date().toISOString(),
+  });
+}
+
 export async function loadAllCachedPois(): Promise<PoiItem[]> {
-  const lists = await Promise.all(ALL_POI_CATEGORIES.map((c) => loadCachedCategoryPois(c)));
-  const all: PoiItem[] = [];
-  for (const list of lists) {
+  const [catLists, wikiList, slList] = await Promise.all([
+    Promise.all(ALL_POI_CATEGORIES.map((c) => loadCachedCategoryPois(c))),
+    loadCachedSourcePois('wikipedia'),
+    loadCachedSourcePois('sl'),
+  ]);
+  const byId = new Map<string, PoiItem>();
+  for (const list of [...catLists, wikiList, slList]) {
     if (list && list.length > 0) {
-      all.push(...list);
+      for (const item of list) {
+        byId.set(item.id, item);
+      }
     }
   }
-  return all;
+  return Array.from(byId.values());
 }
 
 export async function loadCacheMeta(): Promise<DataCacheMeta | null> {

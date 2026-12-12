@@ -3,9 +3,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ChevronDown,
   ChevronUp,
+  Database,
   Download,
   ExternalLink,
   Power,
+  RefreshCw,
   Send,
   Sparkles,
   Trash2,
@@ -14,6 +16,8 @@ import {
 } from 'lucide-react';
 import { METRO_STATIONS } from '../data/metro';
 import { NEIGHBORHOODS } from '../data/neighborhoods';
+import type { DataCacheMeta } from '../lib/dataCache';
+import { POI_CATEGORY_META, type CacheAllProgress } from '../lib/overpass';
 import { retrieveAssistantResponse } from '../lib/assistantRetriever';
 import { llmClient, type LlmClientState } from '../lib/llmClient';
 import { FormattedAssistantText } from './FormattedAssistantText';
@@ -41,7 +45,11 @@ export interface AssistantPanelProps {
   canUndoView: boolean;
   onLlmStateChange?: (state: LlmClientState) => void;
   cachedPoisCount?: number;
+  dataCacheMeta?: DataCacheMeta | null;
+  cacheProgress?: CacheAllProgress | null;
   onCacheAllData?: () => void;
+  onCancelCacheAll?: () => void;
+  onClearDataCache?: () => void;
   isCachingAll?: boolean;
 }
 
@@ -68,7 +76,11 @@ export function AssistantPanel({
   canUndoView,
   onLlmStateChange,
   cachedPoisCount = 0,
+  dataCacheMeta = null,
+  cacheProgress = null,
   onCacheAllData,
+  onCancelCacheAll,
+  onClearDataCache,
   isCachingAll = false,
 }: AssistantPanelProps) {
   const [llmState, setLlmState] = useState<LlmClientState>(() => llmClient.getState());
@@ -82,6 +94,7 @@ export function AssistantPanel({
     },
   ]);
   const [expandedFacts, setExpandedFacts] = useState<Record<string, boolean>>({});
+  const [controlsExpanded, setControlsExpanded] = useState(false);
   const [lastNeighborhoodId, setLastNeighborhoodId] = useState<string | null>(null);
   const [lastStationId, setLastStationId] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
@@ -105,6 +118,25 @@ export function AssistantPanel({
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
   }, [messages]);
+
+  // Clear remembered suburb/station only when user unselects cards
+  const prevSelectedIdsRef = useRef<string[]>(selectedNeighborhoodIds);
+  useEffect(() => {
+    const prev = prevSelectedIdsRef.current;
+    prevSelectedIdsRef.current = selectedNeighborhoodIds;
+    if (selectedNeighborhoodIds.length === 0 && prev.length > 0) {
+      setLastNeighborhoodId(null);
+      setLastStationId(null);
+    } else if (prev.length > selectedNeighborhoodIds.length) {
+      setLastNeighborhoodId((cur) => {
+        if (cur && !selectedNeighborhoodIds.includes(cur)) {
+          setLastStationId(null);
+          return null;
+        }
+        return cur;
+      });
+    }
+  }, [selectedNeighborhoodIds]);
 
   async function handleAsk(rawText: string) {
     const query = rawText.trim();
@@ -227,179 +259,280 @@ export function AssistantPanel({
             }}
             className="absolute inset-y-0 right-0 z-[1300] lg:static lg:inset-auto lg:h-full lg:shrink-0 border-l flex flex-col overflow-hidden shadow-2xl lg:shadow-none"
           >
-            {/* Header */}
+            {/* Compact Header + AI Model & Local Cache Bar */}
             <div
-              className="p-3.5 border-b space-y-2.5 shrink-0"
+              className="p-2.5 border-b space-y-1.5 shrink-0"
               style={{ borderColor: 'var(--border-subtle)' }}
             >
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
-                    <h2 id="assistant-panel-title" className="text-sm font-bold leading-snug">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                    <h2 id="assistant-panel-title" className="text-xs font-bold leading-tight truncate">
                       Stockholm Explorer Assistant
                     </h2>
                   </div>
-                  <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  <p className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
                     Stations, exits, POI hours, parks &amp; events synced with the map.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border cursor-pointer shrink-0"
+                  className="w-7 h-7 flex items-center justify-center rounded-md border cursor-pointer shrink-0"
                   style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                   aria-label="Close assistant"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              {/* Local AI Enabled / Disabled Control Bar */}
-              <div
-                className="rounded-xl border p-2.5 space-y-2"
-                style={{
-                  backgroundColor: 'var(--bg-muted)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{
-                        backgroundColor: llmState.isEnabled
-                          ? 'var(--sl-green)'
-                          : 'var(--text-muted)',
-                      }}
-                    />
-                    <span>
-                      {llmState.status === 'downloading'
-                        ? 'Local AI: Downloading…'
-                        : llmState.isEnabled
-                          ? `Local AI: Enabled (${llmState.backend === 'webgpu' ? 'WebGPU' : 'WASM'})`
-                          : llmState.isDownloaded
-                            ? 'Local AI: Disabled (Cached)'
-                            : 'Local AI: Disabled'}
-                    </span>
-                  </div>
-                  <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                    {llmState.profile.label} · {llmState.profile.sizeLabel}
-                  </span>
-                </div>
-
-                {llmState.status === 'downloading' && (
-                  <div className="space-y-1.5">
-                    <div
-                      className="w-full h-2 rounded-full overflow-hidden"
-                      style={{ backgroundColor: 'var(--bg-surface)' }}
+              {/* Expandable / Collapsible Local AI + Local Stockholm Cache Pill */}
+              {(() => {
+                const showControlsBody =
+                  controlsExpanded || llmState.status === 'downloading' || isCachingAll;
+                return (
+                  <div
+                    className="rounded-xl border px-2.5 py-1.5 space-y-1.5 text-[10px]"
+                    style={{
+                      backgroundColor: 'var(--bg-muted)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={showControlsBody}
+                      onClick={() => setControlsExpanded((v) => !v)}
+                      className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
                     >
-                      <div
-                        className="h-full transition-all duration-200"
-                        style={{
-                          width: `${llmState.progress?.percent ?? 0}%`,
-                          backgroundColor: 'var(--accent)',
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                      <span className="truncate max-w-[200px]">
-                        {llmState.progress?.file ?? 'Preparing model weights…'}
+                      <span className="flex items-center gap-1.5 font-semibold min-w-0">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: llmState.isEnabled
+                              ? 'var(--sl-green)'
+                              : 'var(--text-muted)',
+                          }}
+                        />
+                        <span className="truncate">
+                          {llmState.status === 'downloading'
+                            ? 'Local AI: Downloading…'
+                            : llmState.isEnabled
+                              ? `Local AI: Enabled (${llmState.backend === 'webgpu' ? 'WebGPU' : 'WASM'})`
+                              : llmState.isDownloaded
+                                ? 'Local AI: Disabled (Cached)'
+                                : 'Local AI: Disabled'}
+                        </span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => llmClient.disableModel()}
-                        className="underline font-semibold cursor-pointer"
-                        style={{ color: 'var(--accent)' }}
+                      <span
+                        className="inline-flex items-center gap-1.5 shrink-0 text-[9.5px] tabular-nums"
+                        style={{ color: 'var(--text-muted)' }}
                       >
-                        Cancel
-                      </button>
-                    </div>
+                        <span className="inline-flex items-center gap-1">
+                          <Database className="w-2.5 h-2.5" style={{ color: 'var(--accent)' }} />
+                          {cachedPoisCount > 0 ? `${cachedPoisCount.toLocaleString()} POIs` : 'Cache (60d)'}
+                        </span>
+                        {showControlsBody ? (
+                          <ChevronUp className="w-3 h-3" />
+                        ) : (
+                          <ChevronDown className="w-3 h-3" />
+                        )}
+                      </span>
+                    </button>
+
+                    {showControlsBody && (
+                      <div
+                        className="pt-1.5 border-t space-y-1.5"
+                        style={{ borderColor: 'var(--border-subtle)' }}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
+                          <span>Model profile</span>
+                          <span>
+                            {llmState.profile.label} · {llmState.profile.sizeLabel}
+                          </span>
+                        </div>
+
+                        {llmState.status === 'downloading' && (
+                          <div className="space-y-1">
+                            <div
+                              className="w-full h-1.5 rounded-full overflow-hidden"
+                              style={{ backgroundColor: 'var(--bg-surface)' }}
+                            >
+                              <div
+                                className="h-full transition-all duration-200"
+                                style={{
+                                  width: `${llmState.progress?.percent ?? 0}%`,
+                                  backgroundColor: 'var(--accent)',
+                                }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
+                              <span className="truncate max-w-[190px]">
+                                {llmState.progress?.file ?? 'Preparing model weights…'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => llmClient.disableModel()}
+                                className="underline font-semibold cursor-pointer"
+                                style={{ color: 'var(--accent)' }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {llmState.status !== 'downloading' && !llmState.isDownloaded && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[9.5px]" style={{ color: 'var(--text-secondary)' }}>
+                              Instant Lookup active now.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => llmClient.enableAndLoad()}
+                              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold text-white cursor-pointer shrink-0"
+                              style={{ backgroundColor: '#0065BD' }}
+                            >
+                              <Download className="w-3 h-3" />
+                              Download Local AI ({llmState.profile.sizeLabel})
+                            </button>
+                          </div>
+                        )}
+
+                        {llmState.status !== 'downloading' && llmState.isDownloaded && (
+                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                llmState.isEnabled ? llmClient.disableModel() : llmClient.enableAndLoad()
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold cursor-pointer"
+                              style={{
+                                backgroundColor: llmState.isEnabled
+                                  ? 'rgba(23, 157, 77, 0.14)'
+                                  : '#0065BD',
+                                borderColor: llmState.isEnabled
+                                  ? 'var(--sl-green)'
+                                  : '#0065BD',
+                                color: llmState.isEnabled ? 'var(--sl-green)' : '#ffffff',
+                              }}
+                            >
+                              <Power className="w-3 h-3" />
+                              {llmState.isEnabled ? 'Disable Local AI' : 'Enable Local AI'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void llmClient.deleteLocalModelCache()}
+                              className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold cursor-pointer"
+                              style={{
+                                backgroundColor: 'rgba(220, 38, 38, 0.10)',
+                                borderColor: '#dc2626',
+                                color: '#dc2626',
+                              }}
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              Delete Local Model
+                            </button>
+                          </div>
+                        )}
+
+                        {llmState.error && (
+                          <p className="text-[10px]" style={{ color: 'var(--safety-mixed)' }}>
+                            {llmState.error}
+                          </p>
+                        )}
+
+                        {/* Compact Local Stockholm Cache */}
+                        <div
+                          className="pt-1.5 border-t space-y-1"
+                          style={{ borderColor: 'var(--border-subtle)' }}
+                        >
+                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 text-[9.5px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                              <Database className="w-3 h-3 shrink-0" style={{ color: 'var(--accent)' }} />
+                              Local Stockholm Cache {dataCacheMeta?.ttlDays ? `(${dataCacheMeta.ttlDays}d)` : '(60d)'}
+                            </span>
+                            <span className="text-[9.5px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                              {NEIGHBORHOODS.length} suburbs · {METRO_STATIONS.length} stations ·{' '}
+                              {cachedPoisCount > 0 ? `${cachedPoisCount.toLocaleString()} POIs saved` : 'curated POIs'}
+                            </span>
+                          </div>
+
+                          {isCachingAll && cacheProgress && (
+                            <div className="space-y-0.5">
+                              <div className="w-full h-1 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-surface)' }}>
+                                <div
+                                  className="h-full transition-all duration-200"
+                                  style={{
+                                    width: `${Math.round((cacheProgress.completed / cacheProgress.total) * 100)}%`,
+                                    backgroundColor: 'var(--accent)',
+                                  }}
+                                />
+                              </div>
+                              <div className="flex items-center justify-between gap-2 text-[9px]" style={{ color: 'var(--text-muted)' }}>
+                                <span className="truncate">
+                                  Caching {cacheProgress.completed}/{cacheProgress.total}:{' '}
+                                  {cacheProgress.stageLabel ?? POI_CATEGORY_META[cacheProgress.currentCategory].shortLabel}…
+                                </span>
+                                {onCancelCacheAll && (
+                                  <button
+                                    type="button"
+                                    onClick={onCancelCacheAll}
+                                    className="underline font-semibold cursor-pointer shrink-0"
+                                    style={{ color: 'var(--accent)' }}
+                                  >
+                                    Cancel
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {onCacheAllData && (
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isCachingAll}
+                                onClick={onCacheAllData}
+                                className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[9.5px] font-semibold cursor-pointer disabled:opacity-50"
+                                style={{
+                                  backgroundColor: 'var(--bg-surface)',
+                                  borderColor: 'var(--border-subtle)',
+                                  color: 'var(--accent)',
+                                }}
+                              >
+                                <RefreshCw className={`w-2.5 h-2.5 ${isCachingAll ? 'animate-spin' : ''}`} />
+                                {isCachingAll
+                                  ? 'Caching…'
+                                  : dataCacheMeta
+                                    ? 'Refresh Cache'
+                                    : 'Cache all POIs'}
+                              </button>
+                              {dataCacheMeta && onClearDataCache && !isCachingAll && (
+                                <button
+                                  type="button"
+                                  onClick={onClearDataCache}
+                                  aria-label="Clear cached Stockholm data"
+                                  className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-medium cursor-pointer"
+                                  style={{
+                                    backgroundColor: 'var(--bg-surface)',
+                                    borderColor: 'var(--border-subtle)',
+                                    color: 'var(--text-secondary)',
+                                  }}
+                                >
+                                  <Trash2 className="w-2.5 h-2.5" />
+                                  Clear
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-
-                {llmState.status !== 'downloading' && !llmState.isDownloaded && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                      Instant Lookup active now.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => llmClient.enableAndLoad()}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-3 min-h-[38px] text-[11px] font-semibold text-white cursor-pointer shrink-0"
-                      style={{ backgroundColor: 'var(--accent)' }}
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Download Local AI ({llmState.profile.sizeLabel})
-                    </button>
-                  </div>
-                )}
-
-                {llmState.status !== 'downloading' && llmState.isDownloaded && (
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        llmState.isEnabled ? llmClient.disableModel() : llmClient.enableAndLoad()
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 min-h-[38px] text-[11px] font-semibold cursor-pointer"
-                      style={{
-                        backgroundColor: llmState.isEnabled
-                          ? 'rgba(23, 157, 77, 0.14)'
-                          : 'var(--bg-surface)',
-                        borderColor: llmState.isEnabled
-                          ? 'var(--sl-green)'
-                          : 'var(--border-subtle)',
-                        color: llmState.isEnabled ? 'var(--sl-green)' : 'var(--text-primary)',
-                      }}
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                      {llmState.isEnabled ? 'Disable Local AI' : 'Enable Local AI'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => void llmClient.deleteLocalModelCache()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 min-h-[38px] text-[11px] font-semibold cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-secondary)',
-                      }}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Delete Local Model
-                    </button>
-                  </div>
-                )}
-
-                {llmState.error && (
-                  <p className="text-[11px]" style={{ color: 'var(--safety-mixed)' }}>
-                    {llmState.error}
-                  </p>
-                )}
-
-                <div
-                  className="flex items-center justify-between gap-2 pt-1 border-t text-[10px]"
-                  style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-                >
-                  <span>
-                    Local data: {NEIGHBORHOODS.length} suburbs · {METRO_STATIONS.length} stations ·{' '}
-                    {cachedPoisCount > 0 ? `${cachedPoisCount.toLocaleString()} POIs cached` : 'curated POIs ready'}
-                  </span>
-                  {onCacheAllData && cachedPoisCount === 0 && (
-                    <button
-                      type="button"
-                      disabled={isCachingAll}
-                      onClick={onCacheAllData}
-                      className="underline font-semibold cursor-pointer disabled:opacity-50"
-                      style={{ color: 'var(--accent)' }}
-                    >
-                      {isCachingAll ? 'Caching…' : 'Cache all POIs'}
-                    </button>
-                  )}
-                </div>
-              </div>
+                );
+              })()}
             </div>
 
             {/* Conversation Stream */}
@@ -481,16 +614,19 @@ export function AssistantPanel({
                       {msg.actions && msg.actions.summaryLabels.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
                           {msg.actions.summaryLabels.map((lbl) => (
-                            <span
+                            <button
                               key={lbl}
-                              className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                              type="button"
+                              onClick={() => onApplyActions(msg.actions!)}
+                              title="Show in left Areas panel and map"
+                              className="rounded-full px-2 py-0.5 text-[10px] font-semibold underline decoration-dotted underline-offset-2 cursor-pointer transition-opacity hover:opacity-85"
                               style={{
                                 backgroundColor: 'var(--accent-soft)',
                                 color: 'var(--accent)',
                               }}
                             >
                               {lbl}
-                            </span>
+                            </button>
                           ))}
                           {canUndoView && (
                             <button
