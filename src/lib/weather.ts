@@ -409,3 +409,35 @@ export function computeCommuteWeatherDelay(
     affectedMode,
   };
 }
+
+export type DrivingWeatherReason = 'mild' | 'snow_ice' | 'wind_wet' | 'wet_cold';
+
+export interface DrivingWeatherDelay {
+  extraMinutes: number;
+  reason: DrivingWeatherReason;
+}
+
+export function computeDrivingWeatherDelay(
+  baseDriveMinutes: number,
+  weather: LiveStockholmWeather | null
+): DrivingWeatherDelay {
+  if (!weather || weather.extraWalkMinutes <= 0) {
+    return { extraMinutes: 0, reason: 'mild' };
+  }
+  if (weather.extraWalkMinutes >= 6) {
+    return {
+      extraMinutes: Math.max(6, Math.round(baseDriveMinutes * 0.35)),
+      reason: 'snow_ice',
+    };
+  }
+  if (weather.extraWalkMinutes >= 4) {
+    return {
+      extraMinutes: Math.max(4, Math.round(baseDriveMinutes * 0.2)),
+      reason: 'wind_wet',
+    };
+  }
+  return {
+    extraMinutes: Math.max(2, Math.round(baseDriveMinutes * 0.1)),
+    reason: 'wet_cold',
+  };
+}

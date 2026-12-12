@@ -15,6 +15,7 @@ import {
 import {
   clearAllDataCache,
   loadAllCachedPois,
+  loadCachedRoadRouting,
   loadCachedSafetyData,
   loadCacheMeta,
   type DataCacheMeta,
@@ -51,6 +52,7 @@ import {
   POI_FILTER_GROUPS,
   type CentralenTimeBandId,
   type CorridorOption,
+  type DriveDistanceBandId,
   type LineFilter,
   type PoiFilterGroupId,
 } from './lib/areaFilters';
@@ -63,6 +65,7 @@ import {
   type OfficeLocation,
   type PoiCategory,
   type PoiItem,
+  type RoadRoutingSnapshot,
   type SafetyRefreshSnapshot,
   type SavedHome,
   type SharePayload,
@@ -90,7 +93,9 @@ export default function App() {
   const [maxRentSek, setMaxRentSek] = useState(DEFAULT_MAX_RENT_SEK);
   const [areaSearch, setAreaSearch] = useState('');
   const [selectedCorridors, setSelectedCorridors] = useState<CorridorOption[]>([]);
+  const [selectedMunicipalities, setSelectedMunicipalities] = useState<string[]>([]);
   const [selectedTimeBands, setSelectedTimeBands] = useState<CentralenTimeBandId[]>([]);
+  const [selectedDriveBands, setSelectedDriveBands] = useState<DriveDistanceBandId[]>([]);
   const [selectedPoiGroups, setSelectedPoiGroups] = useState<PoiFilterGroupId[]>([]);
   const [selectedPoiCategories, setSelectedPoiCategories] = useState<PoiCategory[]>([]);
 
@@ -122,6 +127,7 @@ export default function App() {
   const [cachedAllPois, setCachedAllPois] = useState<PoiItem[]>([]);
   const [dataCacheMeta, setDataCacheMeta] = useState<DataCacheMeta | null>(null);
   const [safetySnapshot, setSafetySnapshot] = useState<SafetyRefreshSnapshot | null>(null);
+  const [roadSnapshot, setRoadSnapshot] = useState<RoadRoutingSnapshot | null>(null);
   const [isCachingAll, setIsCachingAll] = useState(false);
   const [cacheProgress, setCacheProgress] = useState<CacheAllProgress | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<{
@@ -144,6 +150,9 @@ export default function App() {
     });
     loadCachedSafetyData().then((snap) => {
       if (!cancelled && snap) setSafetySnapshot(snap);
+    });
+    loadCachedRoadRouting().then((roads) => {
+      if (!cancelled && roads) setRoadSnapshot(roads);
     });
     return () => {
       cancelled = true;
@@ -169,7 +178,7 @@ export default function App() {
     setIsCachingAll(true);
     setCacheProgress({
       completed: 0,
-      total: 26,
+      total: 27,
       currentCategory: 'ica',
       stageLabel: 'Starting polite multi-source sync…',
     });
@@ -195,6 +204,8 @@ export default function App() {
       setDataCacheMeta(meta);
       const snap = await loadCachedSafetyData();
       setSafetySnapshot(snap);
+      const roads = await loadCachedRoadRouting();
+      setRoadSnapshot(roads);
       const refreshed = await fetchPoisWithFallback(activeCategories);
       setPois(refreshed.pois);
       setUsedFallback(refreshed.usedFallback);
@@ -218,6 +229,7 @@ export default function App() {
     setCachedAllPois([]);
     setDataCacheMeta(null);
     setSafetySnapshot(null);
+    setRoadSnapshot(null);
     showToast('Cleared local POI & safety cache.');
   }
 
@@ -511,21 +523,38 @@ export default function App() {
       filterNeighborhoods({
         search: areaSearch,
         selectedCorridors,
+        selectedMunicipalities,
         lineFilter: 'all',
         selectedTimeBands,
+        selectedDriveBands,
         selectedPoiGroups,
         selectedPoiCategories,
         pois: allKnownPois,
+        roadSnapshot,
         office,
         maxCommuteMinutes,
       }),
-    [areaSearch, selectedCorridors, selectedTimeBands, selectedPoiGroups, selectedPoiCategories, allKnownPois, office, maxCommuteMinutes]
+    [
+      areaSearch,
+      selectedCorridors,
+      selectedMunicipalities,
+      selectedTimeBands,
+      selectedDriveBands,
+      selectedPoiGroups,
+      selectedPoiCategories,
+      allKnownPois,
+      roadSnapshot,
+      office,
+      maxCommuteMinutes,
+    ]
   );
 
   const hasActiveSuburbFilter = Boolean(
     areaSearch.trim() ||
       selectedCorridors.length > 0 ||
+      selectedMunicipalities.length > 0 ||
       selectedTimeBands.length > 0 ||
+      selectedDriveBands.length > 0 ||
       selectedPoiGroups.length > 0 ||
       selectedPoiCategories.length > 0
   );
@@ -538,9 +567,35 @@ export default function App() {
   function handleResetSuburbFilters() {
     setAreaSearch('');
     setSelectedCorridors([]);
+    setSelectedMunicipalities([]);
     setSelectedTimeBands([]);
+    setSelectedDriveBands([]);
     setSelectedPoiGroups([]);
     setSelectedPoiCategories([]);
+  }
+
+  function handleToggleMunicipality(municipality: string) {
+    setSelectedMunicipalities((prev) =>
+      prev.includes(municipality) ? prev.filter((m) => m !== municipality) : [...prev, municipality]
+    );
+    if (activeTab !== 'areas') setActiveTab('areas');
+  }
+
+  function handleClearMunicipalities() {
+    setSelectedMunicipalities([]);
+    if (activeTab !== 'areas') setActiveTab('areas');
+  }
+
+  function handleToggleDriveBand(band: DriveDistanceBandId) {
+    setSelectedDriveBands((prev) =>
+      prev.includes(band) ? prev.filter((b) => b !== band) : [...prev, band]
+    );
+    if (activeTab !== 'areas') setActiveTab('areas');
+  }
+
+  function handleClearDriveBands() {
+    setSelectedDriveBands([]);
+    if (activeTab !== 'areas') setActiveTab('areas');
   }
 
   function handleToggleCorridor(corridor: CorridorOption) {
@@ -705,9 +760,15 @@ export default function App() {
           selectedCorridors={selectedCorridors}
           onToggleCorridor={handleToggleCorridor}
           onClearCorridors={handleClearCorridors}
+          selectedMunicipalities={selectedMunicipalities}
+          onToggleMunicipality={handleToggleMunicipality}
+          onClearMunicipalities={handleClearMunicipalities}
           selectedTimeBands={selectedTimeBands}
           onToggleTimeBand={handleToggleTimeBand}
           onClearTimeBands={handleClearTimeBands}
+          selectedDriveBands={selectedDriveBands}
+          onToggleDriveBand={handleToggleDriveBand}
+          onClearDriveBands={handleClearDriveBands}
           selectedPoiGroups={selectedPoiGroups}
           onTogglePoiGroup={handleTogglePoiGroup}
           onClearPoiGroups={() => setSelectedPoiGroups([])}

@@ -5,12 +5,14 @@ import {
   findShortestMetroPath,
   haversineKm,
 } from './commute';
+import { getSuburbDrivingInfo } from './driving';
 import { summarizeAreaPois } from './geo';
 import { matchesSuburbSearch } from './searchNormalize';
 import {
   ASSUMED_HOME_TO_TRANSIT_MINUTES,
   type CommuteLeg,
   type CommuteResult,
+  type DrivingInfo,
   type Language,
   type MetroLineColor,
   type MetroStation,
@@ -18,6 +20,7 @@ import {
   type OfficeLocation,
   type PoiCategory,
   type PoiItem,
+  type RoadRoutingSnapshot,
 } from '../types';
 
 export type PoiFilterGroupId =
@@ -138,6 +141,31 @@ export const CENTRALEN_TIME_BANDS: Array<{
   { id: '60+', label: '60m+', min: 61, max: Infinity },
 ];
 
+export type DriveDistanceBandId = '0-5' | '6-10' | '11-20' | '21-35' | '35+';
+
+export const DRIVE_DISTANCE_BANDS: Array<{
+  id: DriveDistanceBandId;
+  label: string;
+  min: number;
+  max: number;
+}> = [
+  { id: '0-5', label: '≤5 km', min: 0, max: 5 },
+  { id: '6-10', label: '6–10 km', min: 5.01, max: 10 },
+  { id: '11-20', label: '11–20 km', min: 10.01, max: 20 },
+  { id: '21-35', label: '21–35 km', min: 20.01, max: 35 },
+  { id: '35+', label: '35+ km', min: 35.01, max: Infinity },
+];
+
+export const MUNICIPALITY_OPTIONS: Array<{ name: string; count: number }> = (() => {
+  const counts = new Map<string, number>();
+  for (const h of NEIGHBORHOODS) {
+    counts.set(h.municipality, (counts.get(h.municipality) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'sv'));
+})();
+
 export function getTimeBandForMinutes(minutes: number): CentralenTimeBandId {
   const match = CENTRALEN_TIME_BANDS.find((b) => minutes >= b.min && minutes <= b.max);
   return match ? match.id : '60+';
@@ -219,21 +247,27 @@ export interface FilteredNeighborhoodItem {
   commute: CommuteResult;
   directCentralen: DirectCentralenInfo;
   servingLines: Set<MetroLineColor>;
+  driving: DrivingInfo;
 }
 
 export function filterNeighborhoods(params: {
   search: string;
   selectedCorridors?: CorridorOption[];
+  selectedMunicipalities?: string[];
   lineFilter: LineFilter;
   selectedTimeBands?: CentralenTimeBandId[];
+  selectedDriveBands?: DriveDistanceBandId[];
   selectedPoiGroups?: PoiFilterGroupId[];
   selectedPoiCategories?: PoiCategory[];
   pois?: PoiItem[];
+  roadSnapshot?: RoadRoutingSnapshot | null;
   office: OfficeLocation;
   maxCommuteMinutes: number;
 }): FilteredNeighborhoodItem[] {
   const selectedCorridors = params.selectedCorridors ?? [];
+  const selectedMunicipalities = params.selectedMunicipalities ?? [];
   const selectedTimeBands = params.selectedTimeBands ?? [];
+  const selectedDriveBands = params.selectedDriveBands ?? [];
   const selectedPoiCategories = params.selectedPoiCategories ?? [];
   const activeGroups = (params.selectedPoiGroups ?? [])
     .map((id) => POI_FILTER_GROUPS.find((g) => g.id === id))
@@ -248,10 +282,17 @@ export function filterNeighborhoods(params: {
       }),
       directCentralen,
       servingLines: getServingLines(hood, directCentralen.station),
+      driving: getSuburbDrivingInfo(hood, params.office, params.roadSnapshot),
     };
   })
-    .filter(({ hood, directCentralen, servingLines }) => {
+    .filter(({ hood, directCentralen, servingLines, driving }) => {
       if (selectedCorridors.length > 0 && !selectedCorridors.includes(hood.corridor)) return false;
+      if (
+        selectedMunicipalities.length > 0 &&
+        !selectedMunicipalities.includes(hood.municipality)
+      ) {
+        return false;
+      }
       if (params.lineFilter !== 'all' && !servingLines.has(params.lineFilter)) return false;
       if (selectedTimeBands.length > 0) {
         const matchesTime = selectedTimeBands.some((bandId) => {
@@ -261,6 +302,15 @@ export function filterNeighborhoods(params: {
             : false;
         });
         if (!matchesTime) return false;
+      }
+      if (selectedDriveBands.length > 0) {
+        const matchesDrive = selectedDriveBands.some((bandId) => {
+          const band = DRIVE_DISTANCE_BANDS.find((b) => b.id === bandId);
+          return band
+            ? driving.distanceKm >= band.min && driving.distanceKm <= band.max
+            : false;
+        });
+        if (!matchesDrive) return false;
       }
       if (activeGroups.length > 0 || selectedPoiCategories.length > 0) {
         const summary = summarizeAreaPois(hood, params.pois);

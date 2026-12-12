@@ -5,6 +5,7 @@ import {
   isCacheFresh,
   loadAllCachedPois,
   loadCachedCategoryPois,
+  loadCachedRoadRouting,
   loadCachedSafetyData,
   loadCachedSourcePois,
   loadCachedWeather,
@@ -141,6 +142,22 @@ describe('dataCache & cacheAllStockholmData', () => {
           }),
         } as Response;
       }
+      if (s.includes('router.project-osrm.org')) {
+        return {
+          ok: true,
+          json: async () => ({
+            code: 'Ok',
+            distances: [
+              [0],
+              ...NEIGHBORHOODS.map((_, i) => [(i + 1) * 1500]),
+            ],
+            durations: [
+              [0],
+              ...NEIGHBORHOODS.map((_, i) => [(i + 1) * 120]),
+            ],
+          }),
+        } as Response;
+      }
       return {
         ok: true,
         json: async () => ({ elements: [] }),
@@ -163,9 +180,10 @@ describe('dataCache & cacheAllStockholmData', () => {
       'Wikipedia (EN & SV)',
       'SL',
       'Polisen & Brå',
+      'OSRM Road',
     ]);
     expect(meta.stationsCount).toBeGreaterThanOrEqual(125);
-    expect(progressCalls[progressCalls.length - 1]).toBe(26);
+    expect(progressCalls[progressCalls.length - 1]).toBe(27);
     expect((await loadCacheMeta())?.categoriesCached).toBe(22);
 
     const safety = await loadCachedSafetyData();
@@ -173,5 +191,9 @@ describe('dataCache & cacheAllStockholmData', () => {
     expect(safety?.sourcesUsed).toEqual(['Polisen', 'Kolada/Brå']);
     expect(safety?.municipalityStats['stockholms stad']?.crimesPer100k).toBe(14500);
     expect(safety?.polisenEventsCount).toBe(1);
+
+    const roads = await loadCachedRoadRouting();
+    expect(roads).not.toBeNull();
+    expect(roads?.bySuburbId[NEIGHBORHOODS[0].id]?.distanceKm).toBe(1.5);
   });
 });

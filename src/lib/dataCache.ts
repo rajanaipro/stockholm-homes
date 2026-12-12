@@ -3,6 +3,7 @@ import type {
   LiveStockholmWeather,
   PoiCategory,
   PoiItem,
+  RoadRoutingSnapshot,
   SafetyRefreshSnapshot,
 } from '../types';
 
@@ -226,6 +227,22 @@ export async function loadCachedSafetyData(
 
 export async function saveCachedSafetyData(snapshot: SafetyRefreshSnapshot): Promise<void> {
   await kvSet('safety', {
+    data: snapshot,
+    cachedAt: new Date().toISOString(),
+  });
+}
+
+export async function loadCachedRoadRouting(
+  ignoreExpiry = false
+): Promise<RoadRoutingSnapshot | null> {
+  const record = await kvGet<{ data: RoadRoutingSnapshot; cachedAt: string }>('roads');
+  if (!record?.data) return null;
+  if (!ignoreExpiry && !isCacheFresh(record.cachedAt)) return null;
+  return record.data;
+}
+
+export async function saveCachedRoadRouting(snapshot: RoadRoutingSnapshot): Promise<void> {
+  await kvSet('roads', {
     data: snapshot,
     cachedAt: new Date().toISOString(),
   });

@@ -8,13 +8,16 @@ import {
   CACHE_TTL_DAYS,
   type DataCacheMeta,
   loadCachedCategoryPois,
+  loadCachedRoadRouting,
   loadCachedSafetyData,
   loadCachedSourcePois,
   saveCachedCategoryPois,
+  saveCachedRoadRouting,
   saveCachedSafetyData,
   saveCachedSourcePois,
   saveCacheMeta,
 } from './dataCache';
+import { fetchOsrmStockholmDriving } from './driving';
 import {
   fetchSlStockholmSites,
   fetchWikipediaStockholmPois,
@@ -557,7 +560,7 @@ export async function cacheAllStockholmData(
   const forceRefresh = Boolean(options?.forceRefresh);
   const politeDelayMs = options?.politeDelayMs ?? (fetcher === fetch ? 900 : 0);
   const lang: Language = options?.lang ?? 'en';
-  const total = ALL_POI_CATEGORIES.length + 4; // 22 OSM categories + EN Wikipedia + SV Wikipedia + SL + Crime & Safety
+  const total = ALL_POI_CATEGORIES.length + 5; // 22 OSM categories + EN Wikipedia + SV Wikipedia + SL + Crime & Safety + OSRM Road
   let completed = 0;
   let accumulated: PoiItem[] = [];
 
@@ -680,7 +683,25 @@ export async function cacheAllStockholmData(
     });
   };
 
-  await Promise.all([overpassQueue(), wikipediaTask(), slTask(), safetyTask()]);
+  const roadRoutingTask = async () => {
+    if (signal?.aborted) return;
+    let roadSnap = !forceRefresh ? await loadCachedRoadRouting() : null;
+    if (!roadSnap) {
+      roadSnap = await fetchOsrmStockholmDriving(undefined, fetcher, signal);
+      if (!signal?.aborted && roadSnap) {
+        await saveCachedRoadRouting(roadSnap);
+      }
+    }
+    completed++;
+    onProgress?.({
+      completed,
+      total,
+      currentCategory: 'bus_stop',
+      stageLabel: 'Road Distances (OSRM)',
+    });
+  };
+
+  await Promise.all([overpassQueue(), wikipediaTask(), slTask(), safetyTask(), roadRoutingTask()]);
 
   if (!signal?.aborted) {
     await fetchStockholmWeather();
@@ -694,7 +715,7 @@ export async function cacheAllStockholmData(
     suburbsCount: NEIGHBORHOODS.length,
     stationsCount: METRO_STATIONS.length,
     stationDetailsCount: Object.keys(STATION_DETAILS).length,
-    sourcesCached: ['OpenStreetMap', 'Wikipedia (EN & SV)', 'SL', 'Polisen & Brå'],
+    sourcesCached: ['OpenStreetMap', 'Wikipedia (EN & SV)', 'SL', 'Polisen & Brå', 'OSRM Road'],
     ttlDays: CACHE_TTL_DAYS,
   };
   if (!signal?.aborted) {

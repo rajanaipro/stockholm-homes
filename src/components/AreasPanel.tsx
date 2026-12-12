@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
+  Car,
   CheckSquare,
   CloudSnow,
   ExternalLink,
@@ -25,8 +26,12 @@ import {
   type LineFilter,
 } from '../lib/areaFilters';
 import { useLanguage } from '../i18n/LanguageContext';
+import { buildGoogleMapsDrivingUrl } from '../lib/driving';
 import { getPoiCategoryShortLabel } from '../lib/overpass';
-import { computeCommuteWeatherDelay } from '../lib/weather';
+import {
+  computeCommuteWeatherDelay,
+  computeDrivingWeatherDelay,
+} from '../lib/weather';
 import { AdjacentCompass } from './AdjacentCompass';
 import { summarizeAreaPois } from '../lib/geo';
 import type {
@@ -214,7 +219,7 @@ export function AreasPanel({
             {t('areas.emptyDesc')}
           </div>
         )}
-        {filtered.map(({ hood: rawHood, commute, directCentralen }) => {
+        {filtered.map(({ hood: rawHood, commute, directCentralen, driving }) => {
           const hood = localizeNeighborhood(rawHood);
           const safetyStyle = safetyBadgeStyle(hood.safetyTier);
           const weatherStyle = weatherTierStyle(hood.weatherCommute.tier);
@@ -234,6 +239,7 @@ export function AreasPanel({
             liveWeather,
             rawHood.weatherCommute.stationShelter
           );
+          const carWeather = computeDrivingWeatherDelay(driving.driveMinutes, liveWeather);
 
           return (
             <motion.article
@@ -267,7 +273,7 @@ export function AreasPanel({
                   <div>
                     <h3 className="text-sm font-bold leading-snug">{hood.name}</h3>
                     <p className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                      {hood.rentRangeSek}
+                      {hood.municipality} · {hood.rentRangeSek}
                     </p>
                   </div>
                 </div>
@@ -383,6 +389,31 @@ export function AreasPanel({
                       </span>
                     );
                   })()}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px]">
+                  <span className="inline-flex items-center gap-1 font-medium" style={{ color: 'var(--text-primary)' }}>
+                    <Car className="w-3 h-3 shrink-0" style={{ color: 'var(--accent)' }} />
+                    {t('areas.byCar', {
+                      km: driving.distanceKm,
+                      min: driving.driveMinutes,
+                    })}
+                  </span>
+                  {carWeather.extraMinutes > 0 && carWeather.reason !== 'mild' && (
+                    <span className="font-semibold" style={{ color: 'var(--warning)' }}>
+                      ({t(`areas.carWeather.${carWeather.reason}`, { min: carWeather.extraMinutes })})
+                    </span>
+                  )}
+                  <a
+                    href={buildGoogleMapsDrivingUrl(rawHood.center, office)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-0.5 underline"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    {t('areas.drivingRoute')}
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
                 </div>
                 <div className="leading-snug" style={{ color: 'var(--text-muted)' }}>
                   {hood.weatherCommute.tip}

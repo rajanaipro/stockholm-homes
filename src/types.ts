@@ -337,3 +337,15 @@ export interface SafetyRefreshSnapshot {
   municipalityStats: Record<string, MunicipalitySafetyStat>;
   sourcesUsed: string[];
 }
+
+export interface DrivingInfo {
+  distanceKm: number;
+  driveMinutes: number;
+  source: 'osrm' | 'estimated';
+}
+
+export interface RoadRoutingSnapshot {
+  fetchedAt: string;
+  hubKey: string;
+  bySuburbId: Record<string, { distanceKm: number; driveMinutes: number }>;
+}

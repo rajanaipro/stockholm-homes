@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { CENTRALEN_DESTINATION } from '../../data/metro';
 import { FALLBACK_POIS } from '../../data/fallbackPois';
 import { NEIGHBORHOODS } from '../../data/neighborhoods';
@@ -128,12 +128,12 @@ describe('SuburbFilterBar + AreasPanel', () => {
     render(<TestHarness />);
 
     expect(screen.getByRole('region', { name: 'Suburb filters' })).toBeInTheDocument();
-    expect(screen.getByText(/Transit corridors:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Transit:/i)).toBeInTheDocument();
     expect(screen.getByText(`${NEIGHBORHOODS.length} areas`)).toBeInTheDocument();
     expect(screen.getAllByText('Adjacent suburbs').length).toBe(NEIGHBORHOODS.length);
 
     // Multi-select corridors (Blue Line + Inner City) AND multi-select time bands (<=10m + 11-15m)
-    fireEvent.click(screen.getByRole('button', { name: 'Filter by transit corridors' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by transit' }));
     fireEvent.click(screen.getByLabelText('Blue Line'));
     fireEvent.click(screen.getByLabelText('Inner City'));
     fireEvent.click(screen.getByRole('button', { name: 'Filter by time to T-Centralen' }));
@@ -152,8 +152,12 @@ describe('SuburbFilterBar + AreasPanel', () => {
 
     // Multi-select POI filter: Grocery + Mall (across all corridors & all times)
     fireEvent.click(screen.getByRole('button', { name: 'Clear times' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Filter by transit corridors' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Clear corridors' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by transit' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Select transit' })).getByRole('button', {
+        name: 'Clear',
+      })
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Filter by POI categories' }));
     fireEvent.click(screen.getByLabelText('Grocery'));
     fireEvent.click(screen.getByLabelText('Mall'));
@@ -181,7 +185,7 @@ describe('SuburbFilterBar + AreasPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear amenities' }));
     fireEvent.click(screen.getByTitle('Toggle Vasastan'));
     fireEvent.click(screen.getAllByTitle(/^Toggle Kungsholmen \(/)[0]);
-    expect(screen.getByRole('button', { name: 'Filter by transit corridors' })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: 'Filter by transit' })).toHaveTextContent(
       'Inner City'
     );
     expect(screen.getByRole('button', { name: 'Filter by time to T-Centralen' })).not.toHaveTextContent(

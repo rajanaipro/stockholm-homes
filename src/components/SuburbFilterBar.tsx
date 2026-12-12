@@ -6,11 +6,14 @@ import { computeWeatherAdvisory, describeWeatherCode } from '../lib/weather';
 import {
   CENTRALEN_TIME_BANDS,
   CORRIDOR_OPTIONS,
+  DRIVE_DISTANCE_BANDS,
   getCorridorLabel,
   getPoiFilterGroupLabel,
+  MUNICIPALITY_OPTIONS,
   POI_FILTER_GROUPS,
   type CentralenTimeBandId,
   type CorridorOption,
+  type DriveDistanceBandId,
   type PoiFilterGroupId,
 } from '../lib/areaFilters';
 import {
@@ -31,9 +34,15 @@ export interface SuburbFilterBarProps {
   selectedCorridors: CorridorOption[];
   onToggleCorridor: (corridor: CorridorOption) => void;
   onClearCorridors: () => void;
+  selectedMunicipalities?: string[];
+  onToggleMunicipality?: (municipality: string) => void;
+  onClearMunicipalities?: () => void;
   selectedTimeBands: CentralenTimeBandId[];
   onToggleTimeBand: (band: CentralenTimeBandId) => void;
   onClearTimeBands: () => void;
+  selectedDriveBands?: DriveDistanceBandId[];
+  onToggleDriveBand?: (band: DriveDistanceBandId) => void;
+  onClearDriveBands?: () => void;
   selectedPoiGroups?: PoiFilterGroupId[];
   onTogglePoiGroup?: (id: PoiFilterGroupId) => void;
   onClearPoiGroups?: () => void;
@@ -52,9 +61,15 @@ export function SuburbFilterBar({
   selectedCorridors,
   onToggleCorridor,
   onClearCorridors,
+  selectedMunicipalities = [],
+  onToggleMunicipality,
+  onClearMunicipalities,
   selectedTimeBands,
   onToggleTimeBand,
   onClearTimeBands,
+  selectedDriveBands = [],
+  onToggleDriveBand,
+  onClearDriveBands,
   selectedPoiGroups = [],
   onTogglePoiGroup,
   onClearPoiGroups,
@@ -103,8 +118,32 @@ export function SuburbFilterBar({
   const weatherBtnRef = useRef<HTMLButtonElement | null>(null);
   const weatherPopoverRef = useRef<HTMLDivElement | null>(null);
 
+  const [muniMenuOpen, setMuniMenuOpen] = useState(false);
+  const [muniMenuPos, setMuniMenuPos] = useState<{ top: number; left: number }>({
+    top: 96,
+    left: 240,
+  });
+  const muniBtnRef = useRef<HTMLButtonElement | null>(null);
+  const muniPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  const [driveMenuOpen, setDriveMenuOpen] = useState(false);
+  const [driveMenuPos, setDriveMenuPos] = useState<{ top: number; left: number }>({
+    top: 96,
+    left: 340,
+  });
+  const driveBtnRef = useRef<HTMLButtonElement | null>(null);
+  const drivePopoverRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    if (!poiMenuOpen && !corridorMenuOpen && !timeMenuOpen && !amenityMenuOpen && !weatherExpanded) {
+    if (
+      !poiMenuOpen &&
+      !corridorMenuOpen &&
+      !timeMenuOpen &&
+      !amenityMenuOpen &&
+      !weatherExpanded &&
+      !muniMenuOpen &&
+      !driveMenuOpen
+    ) {
       return;
     }
     const onKey = (e: KeyboardEvent) => {
@@ -114,6 +153,8 @@ export function SuburbFilterBar({
         setTimeMenuOpen(false);
         setAmenityMenuOpen(false);
         setWeatherExpanded(false);
+        setMuniMenuOpen(false);
+        setDriveMenuOpen(false);
       }
     };
     const onMouseDown = (e: MouseEvent) => {
@@ -163,6 +204,24 @@ export function SuburbFilterBar({
       ) {
         setWeatherExpanded(false);
       }
+      if (
+        muniMenuOpen &&
+        muniPopoverRef.current &&
+        !muniPopoverRef.current.contains(target) &&
+        muniBtnRef.current &&
+        !muniBtnRef.current.contains(target)
+      ) {
+        setMuniMenuOpen(false);
+      }
+      if (
+        driveMenuOpen &&
+        drivePopoverRef.current &&
+        !drivePopoverRef.current.contains(target) &&
+        driveBtnRef.current &&
+        !driveBtnRef.current.contains(target)
+      ) {
+        setDriveMenuOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('mousedown', onMouseDown);
@@ -170,7 +229,43 @@ export function SuburbFilterBar({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('mousedown', onMouseDown);
     };
-  }, [poiMenuOpen, corridorMenuOpen, timeMenuOpen, amenityMenuOpen, weatherExpanded]);
+  }, [poiMenuOpen, corridorMenuOpen, timeMenuOpen, amenityMenuOpen, weatherExpanded, muniMenuOpen, driveMenuOpen]);
+
+  function closeAllPopovers() {
+    setCorridorMenuOpen(false);
+    setTimeMenuOpen(false);
+    setPoiMenuOpen(false);
+    setAmenityMenuOpen(false);
+    setWeatherExpanded(false);
+    setMuniMenuOpen(false);
+    setDriveMenuOpen(false);
+  }
+
+  function toggleMuniPopover() {
+    const next = !muniMenuOpen;
+    if (next && muniBtnRef.current) {
+      const rect = muniBtnRef.current.getBoundingClientRect();
+      setMuniMenuPos({
+        top: Math.round(rect.bottom + 6),
+        left: Math.min(window.innerWidth - 330, Math.max(12, Math.round(rect.left))),
+      });
+    }
+    closeAllPopovers();
+    setMuniMenuOpen(next);
+  }
+
+  function toggleDrivePopover() {
+    const next = !driveMenuOpen;
+    if (next && driveBtnRef.current) {
+      const rect = driveBtnRef.current.getBoundingClientRect();
+      setDriveMenuPos({
+        top: Math.round(rect.bottom + 6),
+        left: Math.min(window.innerWidth - 270, Math.max(12, Math.round(rect.left))),
+      });
+    }
+    closeAllPopovers();
+    setDriveMenuOpen(next);
+  }
 
   function toggleWeatherPopover() {
     if (!weatherExpanded && weatherBtnRef.current) {
@@ -251,6 +346,22 @@ export function SuburbFilterBar({
       : selectedCorridors.length <= 2
         ? selectedCorridors.map((c) => getCorridorLabel(c, lang)).join(', ')
         : t('filters.corridorsCount', { count: selectedCorridors.length });
+
+  const muniSummaryLabel =
+    selectedMunicipalities.length === 0
+      ? t('filters.municipalityAll')
+      : selectedMunicipalities.length === 1
+        ? selectedMunicipalities[0]
+        : t('filters.selectedCount', { count: selectedMunicipalities.length });
+
+  const driveSummaryLabel =
+    selectedDriveBands.length === 0
+      ? t('filters.driveAny')
+      : selectedDriveBands.length <= 2
+        ? selectedDriveBands
+            .map((id) => DRIVE_DISTANCE_BANDS.find((b) => b.id === id)?.label ?? id)
+            .join(', ')
+        : t('filters.selectedCount', { count: selectedDriveBands.length });
 
   const timeSummaryLabel =
     selectedTimeBands.length === 0
@@ -391,6 +502,97 @@ export function SuburbFilterBar({
       {/* Divider */}
       <span className="h-4 w-px shrink-0" style={{ backgroundColor: 'var(--border-subtle)' }} />
 
+      {/* Multi-Select Municipality Filter */}
+      {onToggleMunicipality && (
+        <>
+          <div className="flex items-center gap-1 shrink-0">
+            <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
+              {t('filters.municipalityLabel')}
+            </span>
+            <button
+              ref={muniBtnRef}
+              type="button"
+              aria-expanded={muniMenuOpen}
+              aria-label={t('filters.municipalityAria')}
+              onClick={toggleMuniPopover}
+              className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold cursor-pointer"
+              style={{
+                backgroundColor:
+                  selectedMunicipalities.length > 0 ? 'var(--accent-soft)' : 'var(--bg-app)',
+                borderColor:
+                  selectedMunicipalities.length > 0 ? 'var(--accent)' : 'var(--border-subtle)',
+                color: selectedMunicipalities.length > 0 ? 'var(--accent)' : 'var(--text-primary)',
+              }}
+            >
+              <span>{muniSummaryLabel}</span>
+              <ChevronDown className="w-3 h-3" />
+            </button>
+
+            {muniMenuOpen &&
+              createPortal(
+                <div
+                  ref={muniPopoverRef}
+                  role="dialog"
+                  aria-label={t('filters.municipalityDialogAria')}
+                  className="fixed z-[2500] w-80 rounded-xl border p-3 shadow-xl space-y-2 whitespace-normal"
+                  style={{
+                    top: `${muniMenuPos.top}px`,
+                    left: `${muniMenuPos.left}px`,
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold">{t('filters.municipalityTitle')}</span>
+                    {selectedMunicipalities.length > 0 && onClearMunicipalities && (
+                      <button
+                        type="button"
+                        onClick={onClearMunicipalities}
+                        className="underline font-semibold cursor-pointer"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        {t('filters.clearMunicipalities')}
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
+                    {MUNICIPALITY_OPTIONS.map((m) => {
+                      const checked = selectedMunicipalities.includes(m.name);
+                      return (
+                        <label
+                          key={m.name}
+                          className="flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium cursor-pointer"
+                          style={{
+                            backgroundColor: checked ? 'var(--accent-soft)' : 'var(--bg-muted)',
+                            borderColor: checked ? 'var(--accent)' : 'var(--border-subtle)',
+                            color: checked ? 'var(--accent)' : 'var(--text-primary)',
+                          }}
+                        >
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => onToggleMunicipality(m.name)}
+                              className="accent-[var(--accent)] cursor-pointer shrink-0"
+                            />
+                            <span className="truncate">{m.name}</span>
+                          </span>
+                          <span className="text-[10px] tabular-nums shrink-0" style={{ color: 'var(--text-muted)' }}>
+                            {m.count}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>,
+                document.body
+              )}
+          </div>
+          <span className="h-4 w-px shrink-0" style={{ backgroundColor: 'var(--border-subtle)' }} />
+        </>
+      )}
+
       {/* Multi-Select Time to T-Centralen Filter */}
       <div className="flex items-center gap-1 shrink-0">
         <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
@@ -471,6 +673,92 @@ export function SuburbFilterBar({
             document.body
           )}
       </div>
+
+      {/* Multi-Select Drive Distance Filter */}
+      {onToggleDriveBand && (
+        <>
+          <span className="h-4 w-px shrink-0" style={{ backgroundColor: 'var(--border-subtle)' }} />
+          <div className="flex items-center gap-1 shrink-0">
+            <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
+              {t('filters.driveLabel')}
+            </span>
+            <button
+              ref={driveBtnRef}
+              type="button"
+              aria-expanded={driveMenuOpen}
+              aria-label={t('filters.driveAria')}
+              onClick={toggleDrivePopover}
+              className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold cursor-pointer"
+              style={{
+                backgroundColor:
+                  selectedDriveBands.length > 0 ? 'var(--accent-soft)' : 'var(--bg-app)',
+                borderColor:
+                  selectedDriveBands.length > 0 ? 'var(--accent)' : 'var(--border-subtle)',
+                color: selectedDriveBands.length > 0 ? 'var(--accent)' : 'var(--text-primary)',
+              }}
+            >
+              <span>{driveSummaryLabel}</span>
+              <ChevronDown className="w-3 h-3" />
+            </button>
+
+            {driveMenuOpen &&
+              createPortal(
+                <div
+                  ref={drivePopoverRef}
+                  role="dialog"
+                  aria-label={t('filters.driveDialogAria')}
+                  className="fixed z-[2500] w-64 rounded-xl border p-3 shadow-xl space-y-2 whitespace-normal"
+                  style={{
+                    top: `${driveMenuPos.top}px`,
+                    left: `${driveMenuPos.left}px`,
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold">{t('filters.driveTitle')}</span>
+                    {selectedDriveBands.length > 0 && onClearDriveBands && (
+                      <button
+                        type="button"
+                        onClick={onClearDriveBands}
+                        className="underline font-semibold cursor-pointer"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        {t('filters.clearDrive')}
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {DRIVE_DISTANCE_BANDS.map((band) => {
+                      const checked = selectedDriveBands.includes(band.id);
+                      return (
+                        <label
+                          key={band.id}
+                          className="flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium cursor-pointer tabular-nums"
+                          style={{
+                            backgroundColor: checked ? 'var(--accent-soft)' : 'var(--bg-muted)',
+                            borderColor: checked ? 'var(--accent)' : 'var(--border-subtle)',
+                            color: checked ? 'var(--accent)' : 'var(--text-primary)',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => onToggleDriveBand(band.id)}
+                            className="accent-[var(--accent)] cursor-pointer"
+                          />
+                          <span className="truncate">{band.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>,
+                document.body
+              )}
+          </div>
+        </>
+      )}
 
       {/* Multi-Select POI Category Filter */}
       {onTogglePoiGroup && (
