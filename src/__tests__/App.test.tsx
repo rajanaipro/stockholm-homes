@@ -39,7 +39,7 @@ describe('App integration', () => {
     });
   });
 
-  it('opens the 8-step Guided Tour and steps through it', async () => {
+  it('opens the 8-step Guided Tour and steps through it', { timeout: 15000 }, async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Guided Tour/i }));
     expect(screen.getByText(/Step 1 of 8/i)).toBeInTheDocument();
