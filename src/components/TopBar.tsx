@@ -41,7 +41,7 @@ export function TopBar({
             Stockholm Explorer
           </h1>
           <p className="text-[11px] truncate hidden sm:block" style={{ color: 'var(--text-muted)' }}>
-            Stockholm explorer to residents, expats and visitors.
+            Stockholm explorer for residents, expats and visitors.
           </p>
         </div>
       </div>
