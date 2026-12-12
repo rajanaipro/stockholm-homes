@@ -1,4 +1,5 @@
 import { BookOpen, Compass, Moon, Sparkles, Sun } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { ThemeMode } from '../types';
 
 export interface TopBarProps {
@@ -22,6 +23,8 @@ export function TopBar({
   llmEnabled,
   shortlistCount,
 }: TopBarProps) {
+  const { lang, setLang, t } = useLanguage();
+
   return (
     <header
       className="h-14 shrink-0 border-b px-4 flex items-center justify-between gap-3 z-20"
@@ -38,10 +41,10 @@ export function TopBar({
         />
         <div className="min-w-0">
           <h1 className="text-sm sm:text-base font-extrabold tracking-tight truncate">
-            Stockholm Explorer
+            {t('topbar.title')}
           </h1>
           <p className="text-[11px] truncate hidden sm:block" style={{ color: 'var(--text-muted)' }}>
-            Stockholm explorer for residents, expats and visitors.
+            {t('topbar.subtitle')}
           </p>
         </div>
       </div>
@@ -59,12 +62,12 @@ export function TopBar({
           }}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Ask AI</span>
+          <span>{t('topbar.askAi')}</span>
           {llmEnabled && (
             <span
               className="w-2 h-2 rounded-full shrink-0"
               style={{ backgroundColor: assistantOpen ? '#ffffff' : 'var(--sl-green)' }}
-              title="Local AI Enabled"
+              title={t('topbar.localAiEnabled')}
             />
           )}
         </button>
@@ -80,8 +83,8 @@ export function TopBar({
           }}
         >
           <Compass className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Guided Tour</span>
-          <span className="sm:hidden">Tour</span>
+          <span className="hidden sm:inline">{t('topbar.guidedTour')}</span>
+          <span className="sm:hidden">{t('topbar.tourShort')}</span>
         </button>
 
         <button
@@ -96,8 +99,8 @@ export function TopBar({
           }}
         >
           <BookOpen className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">Rental Sites &amp; Sources</span>
-          <span className="md:hidden">Rental Sites</span>
+          <span className="hidden md:inline">{t('topbar.resourcesFull')}</span>
+          <span className="md:hidden">{t('topbar.resourcesShort')}</span>
         </button>
 
         <span
@@ -107,14 +110,49 @@ export function TopBar({
             color: 'var(--text-secondary)',
           }}
         >
-          {shortlistCount} saved
+          {t('topbar.savedCount', { count: shortlistCount })}
         </span>
+
+        <div
+          role="group"
+          aria-label={t('topbar.languageToggle')}
+          className="inline-flex items-center rounded-lg border p-0.5 text-[11px] font-bold"
+          style={{
+            backgroundColor: 'var(--bg-muted)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setLang('en')}
+            aria-pressed={lang === 'en'}
+            className="px-1.5 py-1 rounded-md transition-colors cursor-pointer"
+            style={{
+              backgroundColor: lang === 'en' ? 'var(--accent)' : 'transparent',
+              color: lang === 'en' ? '#ffffff' : 'var(--text-secondary)',
+            }}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang('sv')}
+            aria-pressed={lang === 'sv'}
+            className="px-1.5 py-1 rounded-md transition-colors cursor-pointer"
+            style={{
+              backgroundColor: lang === 'sv' ? 'var(--accent)' : 'transparent',
+              color: lang === 'sv' ? '#ffffff' : 'var(--text-secondary)',
+            }}
+          >
+            SV
+          </button>
+        </div>
 
         <button
           type="button"
           onClick={onToggleTheme}
-          aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
-          title={theme === 'light' ? 'Switch to Archipelago Night' : 'Switch to Nordic Daylight'}
+          aria-label={theme === 'light' ? t('topbar.switchToDark') : t('topbar.switchToLight')}
+          title={theme === 'light' ? t('topbar.switchToDarkTitle') : t('topbar.switchToLightTitle')}
           className="p-2 rounded-lg border transition-colors cursor-pointer"
           style={{
             backgroundColor: 'var(--bg-muted)',

@@ -1,5 +1,5 @@
 import { detectDeviceModelProfile } from './llmDevice';
-import type { DeviceModelProfile, LlmStatus } from '../types';
+import type { DeviceModelProfile, Language, LlmStatus } from '../types';
 
 const MODEL_CACHE_FLAG_KEY = 'stockholm_llm_downloaded_model';
 
@@ -238,7 +238,8 @@ class BrowserLlmClient {
   public generate(
     question: string,
     context: string,
-    onToken: (partial: string) => void
+    onToken: (partial: string) => void,
+    lang: Language = 'en'
   ): Promise<string> {
     if (!this.worker || this.state.status !== 'ready' || !this.state.isEnabled) {
       return Promise.reject(new Error('Local AI is disabled.'));
@@ -246,7 +247,7 @@ class BrowserLlmClient {
     const id = `gen-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     return new Promise<string>((resolve, reject) => {
       this.pendingRequests.set(id, { onToken, resolve, reject });
-      this.worker!.postMessage({ type: 'generate', id, question, context });
+      this.worker!.postMessage({ type: 'generate', id, question, context, lang });
     });
   }
 }

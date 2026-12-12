@@ -15,6 +15,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { TranslationKey } from '../i18n/translations';
 import { buildGoogleMapsTransitUrl, computeCommute } from '../lib/commute';
 import { findNeighborhoodForPoint } from '../lib/geo';
 import { findNearestPoi } from '../lib/overpass';
@@ -80,6 +82,7 @@ export function ShortlistPanel({
   pickedCoords,
   onClearPickedCoords,
 }: ShortlistPanelProps) {
+  const { lang, localizeNeighborhood, t } = useLanguage();
   const [showForm, setShowForm] = useState(false);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -106,14 +109,14 @@ export function ShortlistPanel({
 
     if (!coords) {
       if (!finalAddress) {
-        setFormError('Enter a Stockholm street/area or click "Pick on Map".');
+        setFormError(t('shortlist.errorNoAddress'));
         return;
       }
       setGeocoding(true);
       const geo = await geocodeStockholmAddress(finalAddress);
       setGeocoding(false);
       if (!geo) {
-        setFormError('Could not find that address. Try clicking "Pick on Map" instead.');
+        setFormError(t('shortlist.errorNotFound'));
         return;
       }
       coords = { lat: geo.lat, lng: geo.lng };
@@ -122,7 +125,7 @@ export function ShortlistPanel({
 
     const newHome: SavedHome = {
       id: `home-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: title.trim() || finalAddress || 'Saved Stockholm Home',
+      title: title.trim() || finalAddress || t('shortlist.defaultHomeTitle'),
       address: finalAddress || `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`,
       lat: coords.lat,
       lng: coords.lng,
@@ -162,7 +165,7 @@ export function ShortlistPanel({
           style={{ backgroundColor: 'var(--accent)' }}
         >
           <Plus className="w-3.5 h-3.5" />
-          Add Home
+          {t('shortlist.addTitle')}
         </button>
 
         <button
@@ -177,7 +180,7 @@ export function ShortlistPanel({
           }}
         >
           <Scale className="w-3.5 h-3.5" />
-          Compare ({compareIds.length})
+          {t('shortlist.compareBtn', { count: compareIds.length })}
         </button>
 
         <button
@@ -189,10 +192,10 @@ export function ShortlistPanel({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-secondary)',
           }}
-          title="Copy a shareable link with your shortlist"
+          title={t('shortlist.shareTitle')}
         >
           <Share2 className="w-3.5 h-3.5" />
-          Share
+          {t('shortlist.shareBtn')}
         </button>
 
         <button
@@ -204,7 +207,7 @@ export function ShortlistPanel({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-secondary)',
           }}
-          title="Export JSON backup"
+          title={t('shortlist.exportJsonTitle')}
         >
           <Download className="w-3.5 h-3.5" />
         </button>
@@ -218,7 +221,7 @@ export function ShortlistPanel({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-secondary)',
           }}
-          title="Import JSON backup"
+          title={t('shortlist.importJsonTitle')}
         >
           <Upload className="w-3.5 h-3.5" />
         </button>
@@ -254,7 +257,7 @@ export function ShortlistPanel({
         >
           <span className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-            Showing sample homes so you can test Compare &amp; Commute.
+            {t('shortlist.sampleBanner')}
           </span>
           <button
             type="button"
@@ -262,7 +265,7 @@ export function ShortlistPanel({
             className="font-semibold underline shrink-0 cursor-pointer"
             style={{ color: 'var(--accent)' }}
           >
-            Clear samples
+            {t('shortlist.clearSamples')}
           </button>
         </div>
       ) : (
@@ -275,7 +278,7 @@ export function ShortlistPanel({
             }}
           >
             <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              No saved homes yet. Paste a link from Qasa or Blocket Bostad, or load samples to try it out.
+              {t('shortlist.empty')}
             </p>
             <button
               type="button"
@@ -283,7 +286,7 @@ export function ShortlistPanel({
               className="text-xs font-semibold underline cursor-pointer"
               style={{ color: 'var(--accent)' }}
             >
-              Load 3 Sample Homes
+              {t('shortlist.loadSamples')}
             </button>
           </div>
         )
@@ -305,7 +308,7 @@ export function ShortlistPanel({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                Save a Rental Listing
+                {t('shortlist.saveFormTitle')}
               </h3>
               <button
                 type="button"
@@ -316,19 +319,19 @@ export function ShortlistPanel({
                 className="text-xs underline cursor-pointer"
                 style={{ color: 'var(--text-muted)' }}
               >
-                Cancel
+                {t('shortlist.cancelBtn')}
               </button>
             </div>
 
             <div className="space-y-1">
               <label className="text-[11px] font-medium block">
-                Listing URL (Qasa, Blocket, Samtrygg, etc.)
+                {t('shortlist.urlLabel')}
               </label>
               <input
                 type="url"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://qasa.se/p2/en/home/..."
+                placeholder={t('shortlist.urlPlaceholder')}
                 className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
                 style={{
                   backgroundColor: 'var(--bg-app)',
@@ -338,18 +341,18 @@ export function ShortlistPanel({
               />
               {url.trim() && (
                 <p className="text-[11px]" style={{ color: 'var(--accent)' }}>
-                  Detected: {detectedSource}
+                  {t('shortlist.detectedSource', { source: detectedSource })}
                 </p>
               )}
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-medium block">Home Title</label>
+              <label className="text-[11px] font-medium block">{t('shortlist.titleLabel')}</label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Sunny 2-room near Hornstull"
+                placeholder={t('shortlist.titlePlaceholder')}
                 className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
                 style={{
                   backgroundColor: 'var(--bg-app)',
@@ -361,7 +364,7 @@ export function ShortlistPanel({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium">Stockholm Address or Map Pin</label>
+                <label className="text-[11px] font-medium">{t('shortlist.addressLabel')}</label>
                 <button
                   type="button"
                   onClick={onStartPickHome}
@@ -369,14 +372,14 @@ export function ShortlistPanel({
                   style={{ color: 'var(--accent)' }}
                 >
                   <MapPin className="w-3 h-3" />
-                  {isPickingHome ? 'Click map now...' : 'Pick on Map'}
+                  {isPickingHome ? t('shortlist.clickMapNow') : t('shortlist.pickOnMap')}
                 </button>
               </div>
               <input
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="e.g. Hornsgatan 80, Södermalm"
+                placeholder={t('shortlist.addressPlaceholder')}
                 className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
                 style={{
                   backgroundColor: 'var(--bg-app)',
@@ -386,19 +389,22 @@ export function ShortlistPanel({
               />
               {pickedCoords && (
                 <p className="text-[11px] tabular-nums" style={{ color: 'var(--sl-green)' }}>
-                  Pin set: {pickedCoords.lat.toFixed(4)}, {pickedCoords.lng.toFixed(4)}
+                  {t('shortlist.pinSet', {
+                    lat: pickedCoords.lat.toFixed(4),
+                    lng: pickedCoords.lng.toFixed(4),
+                  })}
                 </p>
               )}
             </div>
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-[11px] font-medium block mb-0.5">Rent (SEK)</label>
+                <label className="text-[11px] font-medium block mb-0.5">{t('shortlist.rentLabel')}</label>
                 <input
                   type="number"
                   value={rentSek}
                   onChange={(e) => setRentSek(e.target.value)}
-                  placeholder="e.g. 18500"
+                  placeholder={t('shortlist.rentExample')}
                   className="w-full rounded-lg border px-2 py-1.5 text-xs tabular-nums"
                   style={{
                     backgroundColor: 'var(--bg-app)',
@@ -408,12 +414,12 @@ export function ShortlistPanel({
                 />
               </div>
               <div>
-                <label className="text-[11px] font-medium block mb-0.5">Size (sqm)</label>
+                <label className="text-[11px] font-medium block mb-0.5">{t('shortlist.sizeLabel')}</label>
                 <input
                   type="number"
                   value={sizeSqm}
                   onChange={(e) => setSizeSqm(e.target.value)}
-                  placeholder="e.g. 60"
+                  placeholder={t('shortlist.sizeExample')}
                   className="w-full rounded-lg border px-2 py-1.5 text-xs tabular-nums"
                   style={{
                     backgroundColor: 'var(--bg-app)',
@@ -423,13 +429,13 @@ export function ShortlistPanel({
                 />
               </div>
               <div>
-                <label className="text-[11px] font-medium block mb-0.5">Rooms</label>
+                <label className="text-[11px] font-medium block mb-0.5">{t('shortlist.roomsLabel')}</label>
                 <input
                   type="number"
                   step="0.5"
                   value={rooms}
                   onChange={(e) => setRooms(e.target.value)}
-                  placeholder="e.g. 2"
+                  placeholder={t('shortlist.roomsExample')}
                   className="w-full rounded-lg border px-2 py-1.5 text-xs tabular-nums"
                   style={{
                     backgroundColor: 'var(--bg-app)',
@@ -451,9 +457,9 @@ export function ShortlistPanel({
                   color: 'var(--text-primary)',
                 }}
               >
-                {PROPERTY_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                {PROPERTY_TYPES.map((pt) => (
+                  <option key={pt} value={pt}>
+                    {t(`shortlist.propertyType.${pt}` as TranslationKey)}
                   </option>
                 ))}
               </select>
@@ -469,7 +475,7 @@ export function ShortlistPanel({
               >
                 {CONTRACT_TYPES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {t(`shortlist.contractType.${c}` as TranslationKey)}
                   </option>
                 ))}
               </select>
@@ -479,7 +485,7 @@ export function ShortlistPanel({
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Pros, cons, balcony, move-in date..."
+              placeholder={t('shortlist.notesPlaceholder')}
               className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
               style={{
                 backgroundColor: 'var(--bg-app)',
@@ -500,7 +506,7 @@ export function ShortlistPanel({
               className="w-full rounded-lg py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
               style={{ backgroundColor: 'var(--accent)' }}
             >
-              {geocoding ? 'Locating address...' : 'Save Home'}
+              {geocoding ? t('shortlist.locating') : t('shortlist.findOnMap')}
             </button>
           </motion.form>
         )}
@@ -510,7 +516,8 @@ export function ShortlistPanel({
       <div className="space-y-2.5">
         {homes.map((home) => {
           const commute = computeCommute(home, office, maxCommuteMinutes);
-          const hood = findNeighborhoodForPoint(home);
+          const rawHood = findNeighborhoodForPoint(home);
+          const hood = rawHood ? localizeNeighborhood(rawHood) : null;
           const nearestIca = findNearestPoi(home, pois, 'ica');
           const nearestGym = findNearestPoi(home, pois, 'gym');
           const nearestSalon = findNearestPoi(home, pois, 'salon');
@@ -537,7 +544,9 @@ export function ShortlistPanel({
                     <h3 className="text-sm font-semibold truncate">{home.title}</h3>
                   </div>
                   <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-                    {home.address} • {home.propertyType} • {home.contractType}
+                    {home.address} •{' '}
+                    {t(`shortlist.propertyType.${home.propertyType}` as TranslationKey)} •{' '}
+                    {t(`shortlist.contractType.${home.contractType}` as TranslationKey)}
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -546,7 +555,7 @@ export function ShortlistPanel({
                     onClick={() => onToggleCompare(home.id)}
                     className="p-1 rounded hover:opacity-80 cursor-pointer"
                     style={{ color: isCompared ? 'var(--accent)' : 'var(--text-muted)' }}
-                    title="Select for side-by-side comparison"
+                    title={t('shortlist.compareSelectTitle')}
                   >
                     {isCompared ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
                   </button>
@@ -555,7 +564,7 @@ export function ShortlistPanel({
                     onClick={() => onDeleteHome(home.id)}
                     className="p-1 rounded hover:opacity-80 cursor-pointer"
                     style={{ color: 'var(--text-muted)' }}
-                    title="Remove home"
+                    title={t('shortlist.removeTitle')}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -574,7 +583,7 @@ export function ShortlistPanel({
                       color: commute.withinLimit ? 'var(--sl-green)' : 'var(--warning)',
                     }}
                   >
-                    {commute.totalMinutes} min total
+                    {t('shortlist.totalMin', { min: commute.totalMinutes })}
                   </span>
                   {commute.isWinterWalkWarning && (
                     <span
@@ -582,12 +591,12 @@ export function ShortlistPanel({
                       style={{ backgroundColor: 'var(--warning-soft)', color: 'var(--warning)' }}
                     >
                       <AlertTriangle className="w-3 h-3" />
-                      Long winter walk
+                      {t('shortlist.winterWarnShort')}
                     </span>
                   )}
                   {home.rentSek && (
                     <span className="font-semibold tabular-nums ml-auto">
-                      {home.rentSek.toLocaleString()} SEK/mo
+                      {t('compare.rentPerMo', { rent: home.rentSek.toLocaleString() })}
                     </span>
                   )}
                 </div>
@@ -599,21 +608,26 @@ export function ShortlistPanel({
                 >
                   {commute.isDirectWalk ? (
                     <span>
-                      Direct walk to {office.name}: <strong>{commute.totalMinutes} min</strong>
+                      {t('shortlist.directWalk', { hub: office.name })}
+                      <strong>{commute.totalMinutes} min</strong>
                     </span>
                   ) : (
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span>
-                        Home → <strong>{commute.originStation?.name}</strong>: {commute.walkToStationMinutes}m walk
+                        {t('shortlist.walkHomeStation')}
+                        <strong>{commute.originStation?.name}</strong>: {commute.walkToStationMinutes}m
                       </span>
                       <span>•</span>
                       <span>
-                        T-bana → <strong>{commute.destStation?.name}</strong>: {commute.trainMinutes}m
-                        {commute.transferStation ? ` (via ${commute.transferStation.name})` : ''}
+                        {t('shortlist.trainTo')}
+                        <strong>{commute.destStation?.name}</strong>: {commute.trainMinutes}m
+                        {commute.transferStation
+                          ? t('shortlist.viaTransfer', { station: commute.transferStation.name })
+                          : ''}
                       </span>
                       <span>•</span>
                       <span>
-                        Station → Office: {commute.walkFromStationMinutes}m walk
+                        {t('shortlist.stationToOffice', { min: commute.walkFromStationMinutes })}
                       </span>
                     </div>
                   )}
@@ -623,19 +637,19 @@ export function ShortlistPanel({
               {/* Nearest Amenities + Safety */}
               <div className="grid grid-cols-3 gap-1.5 text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                 <div className="rounded-lg px-2 py-1" style={{ backgroundColor: 'var(--bg-muted)' }}>
-                  <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>ICA</div>
+                  <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{t('shortlist.ica')}</div>
                   <div className="font-medium truncate">
                     {nearestIca ? `${(nearestIca.distanceKm * 1000).toFixed(0)}m` : '—'}
                   </div>
                 </div>
                 <div className="rounded-lg px-2 py-1" style={{ backgroundColor: 'var(--bg-muted)' }}>
-                  <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Gym</div>
+                  <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{t('shortlist.gym')}</div>
                   <div className="font-medium truncate">
                     {nearestGym ? `${(nearestGym.distanceKm * 1000).toFixed(0)}m` : '—'}
                   </div>
                 </div>
                 <div className="rounded-lg px-2 py-1" style={{ backgroundColor: 'var(--bg-muted)' }}>
-                  <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Salon</div>
+                  <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{t('shortlist.salon')}</div>
                   <div className="font-medium truncate">
                     {nearestSalon ? `${(nearestSalon.distanceKm * 1000).toFixed(0)}m` : '—'}
                   </div>
@@ -651,7 +665,7 @@ export function ShortlistPanel({
                         {hood.name}: <strong style={{ color: 'var(--text-primary)' }}>{hood.safetyLabel}</strong>
                       </div>
                       <p className="leading-snug">
-                        <strong style={{ color: 'var(--text-secondary)' }}>Rationale:</strong> {hood.safetyNote}
+                        <strong style={{ color: 'var(--text-secondary)' }}>{t('compare.rationale')}</strong> {hood.safetyNote}
                       </p>
                       <div className="flex flex-wrap gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
                         {hood.citations.map((c) => (
@@ -670,27 +684,31 @@ export function ShortlistPanel({
                     </div>
                   ) : (
                     <span>
-                      No curated area guide for this spot —{' '}
+                      {t('shortlist.noAreaGuide')}{' '}
                       <a
-                        href="https://translate.google.com/translate?sl=sv&tl=en&u=https%3A%2F%2Fpolisen.se%2Fom-polisen%2Fpolisens-arbete%2Futsatta-omraden%2F"
+                        href={
+                          lang === 'sv'
+                            ? 'https://polisen.se/om-polisen/polisens-arbete/utsatta-omraden/'
+                            : 'https://translate.google.com/translate?sl=sv&tl=en&u=https%3A%2F%2Fpolisen.se%2Fom-polisen%2Fpolisens-arbete%2Futsatta-omraden%2F'
+                        }
                         target="_blank"
                         rel="noreferrer"
                         className="underline"
                         style={{ color: 'var(--accent)' }}
                         onClick={(e) => e.stopPropagation()}
                       >
-                        Swedish Police (EN)
+                        {lang === 'sv' ? 'Polisen' : 'Swedish Police (EN)'}
                       </a>
                       {' / '}
                       <a
-                        href="https://bra.se/english"
+                        href={lang === 'sv' ? 'https://bra.se/' : 'https://bra.se/english'}
                         target="_blank"
                         rel="noreferrer"
                         className="underline"
                         style={{ color: 'var(--accent)' }}
                         onClick={(e) => e.stopPropagation()}
                       >
-                        Brå (EN)
+                        {lang === 'sv' ? 'Brå' : 'Brå (EN)'}
                       </a>
                     </span>
                   )}
@@ -710,7 +728,7 @@ export function ShortlistPanel({
                 onClick={(e) => e.stopPropagation()}
               >
                 <select
-                  aria-label={`Status for ${home.title}`}
+                  aria-label={t('shortlist.statusFor', { title: home.title })}
                   value={home.status}
                   onChange={(e) =>
                     onUpdateHome({ ...home, status: e.target.value as HomeStatus })
@@ -724,7 +742,7 @@ export function ShortlistPanel({
                 >
                   {STATUSES.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {t(`shortlist.status.${s}` as TranslationKey)}
                     </option>
                   ))}
                 </select>
@@ -748,7 +766,7 @@ export function ShortlistPanel({
                     className="inline-flex items-center gap-1 font-semibold underline"
                     style={{ color: 'var(--accent)' }}
                   >
-                    Verify route <ExternalLink className="w-3 h-3" />
+                    {t('shortlist.verifyRoute')} <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
               </div>

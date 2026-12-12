@@ -1,0 +1,126 @@
+import type { ResourceLink } from '../../types';
+
+export const RENTAL_SITES_SV: ResourceLink[] = [
+  {
+    name: 'Qasa (inkl. Blocket Bostad)',
+    url: 'https://qasa.se/se/find-home?minMonthlyCost=20000&maxMonthlyCost=40000',
+    category: 'rental',
+    tag: 'Andrahand',
+    description: 'Sveriges största andrahandsplattform (Blocket Bostad ingår i Qasa) med depositionsskydd och trygga kontrakt.',
+  },
+  {
+    name: 'Samtrygg',
+    url: 'https://www.samtrygg.se/RentalObject/NewSearch?place=Stockholm%2C+Sverige&lat=59.3293&lng=18.0686',
+    category: 'rental',
+    tag: 'Andrahand',
+    description: 'Verifierade andrahandsbostäder med trygg visningsprocess och månatlig hyresgaranti.',
+  },
+  {
+    name: 'Bostadsförmedlingen i Stockholm',
+    url: 'https://bostad.stockholm.se/',
+    category: 'rental',
+    tag: 'Förstahandskö',
+    description: 'Stockholms stads officiella bostadskö för långsiktiga förstahandskontrakt i hela regionen.',
+  },
+  {
+    name: 'HomeQ',
+    url: 'https://www.homeq.se/',
+    category: 'rental',
+    tag: 'Förstahand',
+    description: 'Marknadsplats där privata hyresvärdar erbjuder förstahandskontrakt i Stockholm.',
+  },
+  {
+    name: 'Wåhlin Fastigheter',
+    url: 'https://wahlinfastigheter.se/',
+    category: 'rental',
+    tag: 'Förstahand',
+    description: 'Privat stockholmsvärd som släpper förstahandslägenheter med korta dagliga ansökningsfönster.',
+  },
+  {
+    name: 'Residensportalen',
+    url: 'https://www.residensportalen.com/',
+    category: 'rental',
+    tag: 'Företagsbostad',
+    description: 'Utvalda lägenheter, villor och radhus för internationella flyttar och företagsboende i Stockholm.',
+  },
+  {
+    name: 'Renthia',
+    url: 'https://renthia.com/',
+    category: 'rental',
+    tag: 'Möblerat & inflytt',
+    description: 'Möblerade och omöblerade hyresbostäder i Stockholm anpassade för nyinflyttade.',
+  },
+  {
+    name: 'Hemnet',
+    url: 'https://www.hemnet.se/',
+    category: 'rental',
+    tag: 'Områdeskoll',
+    description: 'Sveriges största bostadsportal — perfekt för att se husbilder, prisläge och kvarterskänsla.',
+  },
+];
+
+export const OFFICIAL_CITATIONS_SV: ResourceLink[] = [
+  {
+    name: 'SL — Storstockholms Lokaltrafik',
+    url: 'https://sl.se/',
+    category: 'citation',
+    tag: 'Kollektivtrafik',
+    description: 'Officiella tidtabeller och reseplanerare i realtid för tunnelbana, bussar, pendeltåg, spårvagn och båt.',
+  },
+  {
+    name: 'Stockholms stad — Trygghetsmätningen',
+    url: 'https://start.stockholm/om-stockholms-stad/stockholmarnas-fokus/trygghet/trygghetsmatningen/',
+    category: 'citation',
+    tag: 'Trygghetsmätning',
+    description: 'Stockholms stads officiella stadsdelsvis genomförda trygghetsundersökning som ligger till grund för områdesomdömen.',
+  },
+  {
+    name: 'Polisen — Utsatta områden',
+    url: 'https://polisen.se/om-polisen/polisens-arbete/utsatta-omraden/',
+    category: 'citation',
+    tag: 'Polisens lista',
+    description: 'Polismyndighetens officiella lägesbilder över utsatta områden i Polisregion Stockholm.',
+  },
+  {
+    name: 'Polisen — Officiell webbplats',
+    url: 'https://polisen.se/',
+    category: 'citation',
+    tag: 'Polismyndigheten',
+    description: 'Polismyndighetens officiella svenska webbplats med lokala nyheter och kontaktvägar.',
+  },
+  {
+    name: 'Brå — Brottsförebyggande rådet',
+    url: 'https://bra.se/',
+    category: 'citation',
+    tag: 'Nationell statistik',
+    description: 'Officiell Nationell trygghetsundersökning (NTU) och kommunstatistik inklusive kranskommuner.',
+  },
+  {
+    name: 'OpenStreetMap & Overpass API',
+    url: 'https://www.openstreetmap.org/',
+    category: 'citation',
+    tag: 'Karta & platser',
+    description: 'Fria öppna kartor och platsdata för ICA, Hemköp, Coop, gym, salonger, parker, skolor och service.',
+  },
+  {
+    name: 'Wikipedia — Stockholm & sevärdheter',
+    url: 'https://sv.wikipedia.org/wiki/Stockholm',
+    category: 'citation',
+    tag: 'Kultur & landmärken',
+    description: 'Öppet GeoSearch-API med koordinater och sammanfattningar för Stockholms museer, parker, slott och historia.',
+  },
+  {
+    name: 'SL Öppen Trafikdata (Trafiklab)',
+    url: 'https://www.trafiklab.se/api/our-apis/sl/',
+    category: 'citation',
+    tag: 'Trafik-API',
+    description: 'Officiellt hållplats- och stationsregister för pendeltåg, spårvagnar, bussar och färjelägen i Storstockholm.',
+  },
+  {
+    name: 'Open-Meteo — Stockholmsväder i realtid',
+    url: 'https://open-meteo.com/en/docs#latitude=59.3293&longitude=18.0686&timezone=Europe%2FStockholm',
+    category: 'citation',
+    tag: 'Väderdata',
+    description: 'Öppet väder-API som levererar temperatur, vindbyar, dagsljus, snödjup och timprognos för Stockholm.',
+  },
+];

@@ -10,17 +10,17 @@ export const CENTRALEN_DESTINATION: OfficeLocation = {
 
 export const METRO_STATIONS: MetroStation[] = [
   // Shared central interchanges
-  { id: 't-centralen', name: 'T-Centralen', lat: 59.331, lng: 18.0593, lines: ['red', 'green', 'blue'], branches: ['T10', 'T11', 'T13', 'T14', 'T17', 'T18', 'T19'], isInterchange: true },
+  { id: 't-centralen', name: 'T-Centralen', lat: 59.331, lng: 18.0593, lines: ['red', 'green', 'blue', 'commuter'], branches: ['T10', 'T11', 'T13', 'T14', 'T17', 'T18', 'T19', '40', '41', '42X', '43', '44'], isInterchange: true },
   { id: 'gamla-stan', name: 'Gamla stan', lat: 59.3232, lng: 18.0675, lines: ['red', 'green'], branches: ['T13', 'T14', 'T17', 'T18', 'T19'], isInterchange: true },
-  { id: 'slussen', name: 'Slussen', lat: 59.3194, lng: 18.0721, lines: ['red', 'green'], branches: ['T13', 'T14', 'T17', 'T18', 'T19'], isInterchange: true },
+  { id: 'slussen', name: 'Slussen', lat: 59.3194, lng: 18.0721, lines: ['red', 'green', 'commuter'], branches: ['T13', 'T14', 'T17', 'T18', 'T19', 'Bus 401–474'], isInterchange: true },
 
   // Red Line North — Trunk + T13 (Ropsten) & T14 (Mörby centrum)
   { id: 'ostermalmstorg', name: 'Östermalmstorg', lat: 59.3349, lng: 18.074, lines: ['red'], branches: ['T13', 'T14'] },
   { id: 'karlaplan', name: 'Karlaplan', lat: 59.3389, lng: 18.0908, lines: ['red'], branches: ['T13'] },
   { id: 'gardet', name: 'Gärdet', lat: 59.3472, lng: 18.0987, lines: ['red'], branches: ['T13'] },
-  { id: 'ropsten', name: 'Ropsten', lat: 59.3574, lng: 18.1021, lines: ['red'], branches: ['T13'] },
+  { id: 'ropsten', name: 'Ropsten', lat: 59.3574, lng: 18.1021, lines: ['red', 'commuter'], branches: ['T13', 'L21'], isInterchange: true },
   { id: 'stadion', name: 'Stadion', lat: 59.3429, lng: 18.0815, lines: ['red'], branches: ['T14'] },
-  { id: 'tekniska-hogskolan', name: 'Tekniska högskolan', lat: 59.3457, lng: 18.0717, lines: ['red'], branches: ['T14'] },
+  { id: 'tekniska-hogskolan', name: 'Tekniska högskolan', lat: 59.3457, lng: 18.0717, lines: ['red', 'commuter'], branches: ['T14', 'RB27', 'RB28'], isInterchange: true },
   { id: 'universitetet', name: 'Universitetet', lat: 59.3656, lng: 18.0548, lines: ['red'], branches: ['T14'] },
   { id: 'bergshamra', name: 'Bergshamra', lat: 59.3814, lng: 18.0365, lines: ['red'], branches: ['T14'] },
   { id: 'danderyds-sjukhus', name: 'Danderyds sjukhus', lat: 59.3924, lng: 18.0414, lines: ['red'], branches: ['T14'] },
@@ -54,7 +54,7 @@ export const METRO_STATIONS: MetroStation[] = [
   // Green Line West — T17, T18, T19
   { id: 'hotorget', name: 'Hötorget', lat: 59.3355, lng: 18.0634, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
   { id: 'radmansgatan', name: 'Rådmansgatan', lat: 59.3404, lng: 18.0587, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
-  { id: 'odenplan', name: 'Odenplan', lat: 59.3429, lng: 18.0497, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
+  { id: 'odenplan', name: 'Odenplan', lat: 59.3429, lng: 18.0497, lines: ['green', 'commuter'], branches: ['T17', 'T18', 'T19', '40', '41', '42X', '43', '44'], isInterchange: true },
   { id: 'st-eriksplan', name: 'S:t Eriksplan', lat: 59.3397, lng: 18.037, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
   { id: 'fridhemsplan', name: 'Fridhemsplan', lat: 59.3322, lng: 18.0294, lines: ['green', 'blue'], branches: ['T10', 'T11', 'T17', 'T18', 'T19'], isInterchange: true },
   { id: 'thorildsplan', name: 'Thorildsplan', lat: 59.3315, lng: 18.0155, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
@@ -76,7 +76,7 @@ export const METRO_STATIONS: MetroStation[] = [
   // Green Line South — Trunk + T17 (Skarpnäck), T18 (Farsta strand), T19 (Hagsätra)
   { id: 'medborgarplatsen', name: 'Medborgarplatsen', lat: 59.3143, lng: 18.0736, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
   { id: 'skanstull', name: 'Skanstull', lat: 59.3079, lng: 18.0762, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
-  { id: 'gullmarsplan', name: 'Gullmarsplan', lat: 59.2989, lng: 18.081, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
+  { id: 'gullmarsplan', name: 'Gullmarsplan', lat: 59.2989, lng: 18.081, lines: ['green', 'commuter'], branches: ['T17', 'T18', 'T19', 'Bus 873/875'], isInterchange: true },
 
   // T17 Skarpnäck
   { id: 'skarmarbrink', name: 'Skärmarbrink', lat: 59.2954, lng: 18.0906, lines: ['green'], branches: ['T17', 'T18'] },
@@ -94,7 +94,7 @@ export const METRO_STATIONS: MetroStation[] = [
   { id: 'gubbangen', name: 'Gubbängen', lat: 59.2627, lng: 18.0823, lines: ['green'], branches: ['T18'] },
   { id: 'hokarangen', name: 'Hökarängen', lat: 59.2579, lng: 18.0825, lines: ['green'], branches: ['T18'] },
   { id: 'farsta', name: 'Farsta', lat: 59.2435, lng: 18.0933, lines: ['green'], branches: ['T18'] },
-  { id: 'farsta-strand', name: 'Farsta strand', lat: 59.2352, lng: 18.1016, lines: ['green'], branches: ['T18'] },
+  { id: 'farsta-strand', name: 'Farsta strand', lat: 59.2352, lng: 18.1016, lines: ['green', 'commuter'], branches: ['T18', '42X', '43'], isInterchange: true },
 
   // T19 Hagsätra
   { id: 'globen', name: 'Globen', lat: 59.2941, lng: 18.0779, lines: ['green'], branches: ['T19'] },
@@ -116,7 +116,7 @@ export const METRO_STATIONS: MetroStation[] = [
   // Blue T10 Hjulsta
   { id: 'huvudsta', name: 'Huvudsta', lat: 59.3496, lng: 17.9856, lines: ['blue'], branches: ['T10'] },
   { id: 'solna-strand', name: 'Solna strand', lat: 59.3543, lng: 17.9739, lines: ['blue'], branches: ['T10'] },
-  { id: 'sundbybergs-centrum', name: 'Sundbybergs centrum', lat: 59.3607, lng: 17.9718, lines: ['blue'], branches: ['T10'] },
+  { id: 'sundbybergs-centrum', name: 'Sundbybergs centrum', lat: 59.3607, lng: 17.9718, lines: ['blue', 'commuter'], branches: ['T10', '43', '44'], isInterchange: true },
   { id: 'duvbo', name: 'Duvbo', lat: 59.3676, lng: 17.9647, lines: ['blue'], branches: ['T10'] },
   { id: 'rissne', name: 'Rissne', lat: 59.3759, lng: 17.9398, lines: ['blue'], branches: ['T10'] },
   { id: 'rinkeby', name: 'Rinkeby', lat: 59.3881, lng: 17.9286, lines: ['blue'], branches: ['T10'] },
@@ -130,6 +130,58 @@ export const METRO_STATIONS: MetroStation[] = [
   { id: 'kista', name: 'Kista', lat: 59.4029, lng: 17.9424, lines: ['blue'], branches: ['T11'] },
   { id: 'husby', name: 'Husby', lat: 59.4094, lng: 17.9268, lines: ['blue'], branches: ['T11'] },
   { id: 'akalla', name: 'Akalla', lat: 59.4148, lng: 17.9129, lines: ['blue'], branches: ['T11'] },
+
+  // Pendeltåg (Commuter Rail) — Central & South Trunk (40, 41, 42X, 43)
+  { id: 'stockholms-sodra', name: 'Stockholms södra', lat: 59.3143, lng: 18.0637, lines: ['commuter'], branches: ['40', '41', '42X', '43'] },
+  { id: 'arstaberg', name: 'Årstaberg', lat: 59.2998, lng: 18.0294, lines: ['commuter'], branches: ['40', '41', '42X', '43'] },
+  { id: 'alvsjo', name: 'Älvsjö', lat: 59.2784, lng: 18.0102, lines: ['commuter'], branches: ['40', '41', '42X', '43'] },
+
+  // Pendeltåg North — 40 & 41 (Uppsala / Märsta)
+  { id: 'solna-station', name: 'Solna station', lat: 59.3652, lng: 18.0105, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'ulriksdal', name: 'Ulriksdal', lat: 59.3815, lng: 18.0007, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'helenelund', name: 'Helenelund', lat: 59.4094, lng: 17.9625, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'sollentuna-station', name: 'Sollentuna', lat: 59.4282, lng: 17.9491, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'haggvik', name: 'Häggvik', lat: 59.4446, lng: 17.9324, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'norrviken', name: 'Norrviken', lat: 59.4596, lng: 17.9254, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'rotebro', name: 'Rotebro', lat: 59.4763, lng: 17.9145, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'upplands-vasby-station', name: 'Upplands Väsby', lat: 59.5210, lng: 17.9016, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'rosersberg', name: 'Rosersberg', lat: 59.5844, lng: 17.8825, lines: ['commuter'], branches: ['41'] },
+  { id: 'marsta', name: 'Märsta', lat: 59.6285, lng: 17.8614, lines: ['commuter'], branches: ['41'] },
+
+  // Pendeltåg Northwest — 43 & 44 (Kallhäll / Bålsta)
+  { id: 'spanga', name: 'Spånga', lat: 59.3826, lng: 17.8990, lines: ['commuter'], branches: ['43', '44'] },
+  { id: 'barkarby', name: 'Barkarby', lat: 59.4060, lng: 17.8673, lines: ['commuter'], branches: ['43', '44'] },
+  { id: 'jakobsberg', name: 'Jakobsberg', lat: 59.4234, lng: 17.8323, lines: ['commuter'], branches: ['43', '44'] },
+  { id: 'kallhall', name: 'Kallhäll', lat: 59.4535, lng: 17.8068, lines: ['commuter'], branches: ['43', '44'] },
+  { id: 'kungsangen', name: 'Kungsängen', lat: 59.4781, lng: 17.7521, lines: ['commuter'], branches: ['43'] },
+  { id: 'bro', name: 'Bro', lat: 59.5150, lng: 17.6383, lines: ['commuter'], branches: ['43'] },
+
+  // Pendeltåg Southwest — 40 & 41 (Södertälje centrum)
+  { id: 'stuvsta', name: 'Stuvsta', lat: 59.2504, lng: 17.9979, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'huddinge-station', name: 'Huddinge', lat: 59.2367, lng: 17.9794, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'flemingsberg', name: 'Flemingsberg', lat: 59.2188, lng: 17.9457, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'tullinge', name: 'Tullinge', lat: 59.2008, lng: 17.9041, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'tumba-station', name: 'Tumba', lat: 59.2007, lng: 17.8327, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'ronninge', name: 'Rönninge', lat: 59.1937, lng: 17.7460, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'ostertalje', name: 'Östertälje', lat: 59.1846, lng: 17.6659, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'sodertalje-hamn', name: 'Södertälje hamn', lat: 59.1774, lng: 17.6481, lines: ['commuter'], branches: ['40', '41'] },
+  { id: 'sodertalje-centrum', name: 'Södertälje centrum', lat: 59.1945, lng: 17.6281, lines: ['commuter'], branches: ['40', '41'] },
+
+  // Pendeltåg Southeast — 42X & 43 (Västerhaninge / Nynäshamn)
+  { id: 'trangsund', name: 'Trångsund', lat: 59.2279, lng: 18.1322, lines: ['commuter'], branches: ['42X', '43'] },
+  { id: 'skogas', name: 'Skogås', lat: 59.2165, lng: 18.1538, lines: ['commuter'], branches: ['42X', '43'] },
+  { id: 'vega', name: 'Vega', lat: 59.1965, lng: 18.1517, lines: ['commuter'], branches: ['42X', '43'] },
+  { id: 'handen', name: 'Handen', lat: 59.1726, lng: 18.1353, lines: ['commuter'], branches: ['42X', '43'] },
+  { id: 'jordbro', name: 'Jordbro', lat: 59.1460, lng: 18.1288, lines: ['commuter'], branches: ['42X', '43'] },
+  { id: 'vasterhaninge', name: 'Västerhaninge', lat: 59.1225, lng: 18.1003, lines: ['commuter'], branches: ['42X', '43'] },
+  { id: 'osmo', name: 'Ösmo', lat: 58.9830, lng: 17.9022, lines: ['commuter'], branches: ['43'] },
+  { id: 'nynashamn', name: 'Nynäshamn', lat: 58.9008, lng: 17.9477, lines: ['commuter'], branches: ['43'] },
+
+  // Greater Stockholm SL Feeder Rail / Tram / Express Bus Hubs
+  { id: 'nacka-forum', name: 'Nacka Centrum', lat: 59.3105, lng: 18.1637, lines: ['commuter'], branches: ['Bus 401–474'] },
+  { id: 'lidingo-centrum', name: 'Lidingö Centrum', lat: 59.3667, lng: 18.1463, lines: ['commuter'], branches: ['L21'] },
+  { id: 'taby-centrum', name: 'Täby Centrum', lat: 59.4439, lng: 18.0687, lines: ['commuter'], branches: ['RB27', 'RB28'] },
+  { id: 'tyreso-centrum', name: 'Tyresö Centrum', lat: 59.2422, lng: 18.2286, lines: ['commuter'], branches: ['Bus 873/875'] },
 ];
 
 export const METRO_STATION_MAP: Record<string, MetroStation> = Object.fromEntries(
@@ -153,6 +205,16 @@ export const GREEN_LINE_BRANCHES: string[][] = [
 export const BLUE_LINE_BRANCHES: string[][] = [
   ['kungstradgarden', 't-centralen', 'radhuset', 'fridhemsplan', 'stadshagen', 'vastra-skogen', 'huvudsta', 'solna-strand', 'sundbybergs-centrum', 'duvbo', 'rissne', 'rinkeby', 'tensta', 'hjulsta'],
   ['vastra-skogen', 'solna-centrum', 'nackrosen', 'hallonbergen', 'kista', 'husby', 'akalla'],
+];
+
+export const COMMUTER_LINE_BRANCHES: string[][] = [
+  ['marsta', 'rosersberg', 'upplands-vasby-station', 'rotebro', 'norrviken', 'haggvik', 'sollentuna-station', 'helenelund', 'ulriksdal', 'solna-station', 'odenplan', 't-centralen', 'stockholms-sodra', 'arstaberg', 'alvsjo', 'stuvsta', 'huddinge-station', 'flemingsberg', 'tullinge', 'tumba-station', 'ronninge', 'ostertalje', 'sodertalje-hamn', 'sodertalje-centrum'],
+  ['bro', 'kungsangen', 'kallhall', 'jakobsberg', 'barkarby', 'spanga', 'sundbybergs-centrum', 'odenplan'],
+  ['alvsjo', 'farsta-strand', 'trangsund', 'skogas', 'vega', 'handen', 'jordbro', 'vasterhaninge', 'osmo', 'nynashamn'],
+  ['nacka-forum', 'slussen'],
+  ['lidingo-centrum', 'ropsten'],
+  ['taby-centrum', 'tekniska-hogskolan'],
+  ['tyreso-centrum', 'gullmarsplan'],
 ];
 
 // Adjacent station ride times in minutes (derived from SL Tunnelbana timetables)
@@ -282,4 +344,59 @@ export const METRO_EDGES: MetroEdge[] = [
   { from: 'hallonbergen', to: 'kista', line: 'blue', minutes: 4 },
   { from: 'kista', to: 'husby', line: 'blue', minutes: 2 },
   { from: 'husby', to: 'akalla', line: 'blue', minutes: 2 },
+
+  // Pendeltåg Central & South Trunk
+  { from: 'odenplan', to: 't-centralen', line: 'commuter', minutes: 3 },
+  { from: 't-centralen', to: 'stockholms-sodra', line: 'commuter', minutes: 3 },
+  { from: 'stockholms-sodra', to: 'arstaberg', line: 'commuter', minutes: 3 },
+  { from: 'arstaberg', to: 'alvsjo', line: 'commuter', minutes: 3 },
+
+  // Pendeltåg North (40 / 41)
+  { from: 'odenplan', to: 'solna-station', line: 'commuter', minutes: 4 },
+  { from: 'solna-station', to: 'ulriksdal', line: 'commuter', minutes: 3 },
+  { from: 'ulriksdal', to: 'helenelund', line: 'commuter', minutes: 3 },
+  { from: 'helenelund', to: 'sollentuna-station', line: 'commuter', minutes: 3 },
+  { from: 'sollentuna-station', to: 'haggvik', line: 'commuter', minutes: 3 },
+  { from: 'haggvik', to: 'norrviken', line: 'commuter', minutes: 2 },
+  { from: 'norrviken', to: 'rotebro', line: 'commuter', minutes: 2 },
+  { from: 'rotebro', to: 'upplands-vasby-station', line: 'commuter', minutes: 5 },
+  { from: 'upplands-vasby-station', to: 'rosersberg', line: 'commuter', minutes: 6 },
+  { from: 'rosersberg', to: 'marsta', line: 'commuter', minutes: 4 },
+
+  // Pendeltåg Northwest (43 / 44)
+  { from: 'odenplan', to: 'sundbybergs-centrum', line: 'commuter', minutes: 5 },
+  { from: 'sundbybergs-centrum', to: 'spanga', line: 'commuter', minutes: 4 },
+  { from: 'spanga', to: 'barkarby', line: 'commuter', minutes: 3 },
+  { from: 'barkarby', to: 'jakobsberg', line: 'commuter', minutes: 3 },
+  { from: 'jakobsberg', to: 'kallhall', line: 'commuter', minutes: 5 },
+  { from: 'kallhall', to: 'kungsangen', line: 'commuter', minutes: 6 },
+  { from: 'kungsangen', to: 'bro', line: 'commuter', minutes: 6 },
+
+  // Pendeltåg Southwest (40 / 41)
+  { from: 'alvsjo', to: 'stuvsta', line: 'commuter', minutes: 3 },
+  { from: 'stuvsta', to: 'huddinge-station', line: 'commuter', minutes: 3 },
+  { from: 'huddinge-station', to: 'flemingsberg', line: 'commuter', minutes: 3 },
+  { from: 'flemingsberg', to: 'tullinge', line: 'commuter', minutes: 4 },
+  { from: 'tullinge', to: 'tumba-station', line: 'commuter', minutes: 4 },
+  { from: 'tumba-station', to: 'ronninge', line: 'commuter', minutes: 4 },
+  { from: 'ronninge', to: 'ostertalje', line: 'commuter', minutes: 6 },
+  { from: 'ostertalje', to: 'sodertalje-hamn', line: 'commuter', minutes: 3 },
+  { from: 'sodertalje-hamn', to: 'sodertalje-centrum', line: 'commuter', minutes: 4 },
+
+  // Pendeltåg Southeast (42X / 43)
+  { from: 'alvsjo', to: 'farsta-strand', line: 'commuter', minutes: 6 },
+  { from: 'farsta-strand', to: 'trangsund', line: 'commuter', minutes: 3 },
+  { from: 'trangsund', to: 'skogas', line: 'commuter', minutes: 2 },
+  { from: 'skogas', to: 'vega', line: 'commuter', minutes: 2 },
+  { from: 'vega', to: 'handen', line: 'commuter', minutes: 2 },
+  { from: 'handen', to: 'jordbro', line: 'commuter', minutes: 3 },
+  { from: 'jordbro', to: 'vasterhaninge', line: 'commuter', minutes: 4 },
+  { from: 'vasterhaninge', to: 'osmo', line: 'commuter', minutes: 17 },
+  { from: 'osmo', to: 'nynashamn', line: 'commuter', minutes: 11 },
+
+  // Greater Stockholm SL Feeder Hubs to Metro Interchanges
+  { from: 'nacka-forum', to: 'slussen', line: 'commuter', minutes: 12 },
+  { from: 'lidingo-centrum', to: 'ropsten', line: 'commuter', minutes: 10 },
+  { from: 'taby-centrum', to: 'tekniska-hogskolan', line: 'commuter', minutes: 15 },
+  { from: 'tyreso-centrum', to: 'gullmarsplan', line: 'commuter', minutes: 18 },
 ];

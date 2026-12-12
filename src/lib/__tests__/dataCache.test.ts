@@ -5,6 +5,7 @@ import {
   isCacheFresh,
   loadAllCachedPois,
   loadCachedCategoryPois,
+  loadCachedSafetyData,
   loadCachedSourcePois,
   loadCachedWeather,
   loadCacheMeta,
@@ -13,6 +14,7 @@ import {
   saveCachedWeather,
   saveCacheMeta,
 } from '../dataCache';
+import { NEIGHBORHOODS } from '../../data/neighborhoods';
 import { cacheAllStockholmData, clearPoiCache } from '../overpass';
 import type { LiveStockholmWeather, PoiItem } from '../../types';
 
@@ -111,6 +113,34 @@ describe('dataCache & cacheAllStockholmData', () => {
           ],
         } as Response;
       }
+      if (s.includes('polisen.se/api/events')) {
+        return {
+          ok: true,
+          json: async () => [
+            {
+              id: 1,
+              datetime: '2026-12-12 10:00:00 +01:00',
+              name: '12 december 10.00, Trafikolycka, Stockholm',
+              type: 'Trafikolycka',
+              location: { name: 'Stockholm', gps: '59.3194,18.0721' },
+            },
+          ],
+        } as Response;
+      }
+      if (s.includes('api.kolada.se')) {
+        return {
+          ok: true,
+          json: async () => ({
+            values: [
+              {
+                municipality: '0180',
+                period: 2024,
+                values: [{ gender: 'T', value: 14500 }],
+              },
+            ],
+          }),
+        } as Response;
+      }
       return {
         ok: true,
         json: async () => ({ elements: [] }),
@@ -126,11 +156,22 @@ describe('dataCache & cacheAllStockholmData', () => {
 
     expect(meta.categoriesCached).toBe(22);
     expect(meta.totalCategories).toBe(22);
-    expect(meta.suburbsCount).toBe(70);
+    expect(meta.suburbsCount).toBe(NEIGHBORHOODS.length);
     expect(meta.ttlDays).toBe(60);
-    expect(meta.sourcesCached).toEqual(['OpenStreetMap', 'Wikipedia', 'SL']);
-    expect(meta.stationsCount).toBeGreaterThanOrEqual(90);
-    expect(progressCalls[progressCalls.length - 1]).toBe(24);
+    expect(meta.sourcesCached).toEqual([
+      'OpenStreetMap',
+      'Wikipedia (EN & SV)',
+      'SL',
+      'Polisen & Brå',
+    ]);
+    expect(meta.stationsCount).toBeGreaterThanOrEqual(125);
+    expect(progressCalls[progressCalls.length - 1]).toBe(26);
     expect((await loadCacheMeta())?.categoriesCached).toBe(22);
+
+    const safety = await loadCachedSafetyData();
+    expect(safety).not.toBeNull();
+    expect(safety?.sourcesUsed).toEqual(['Polisen', 'Kolada/Brå']);
+    expect(safety?.municipalityStats['stockholms stad']?.crimesPer100k).toBe(14500);
+    expect(safety?.polisenEventsCount).toBe(1);
   });
 });

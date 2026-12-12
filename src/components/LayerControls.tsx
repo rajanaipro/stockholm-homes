@@ -28,7 +28,9 @@ import {
   Trees,
   UtensilsCrossed,
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
+  getPoiCategoryShortLabel,
   POI_CATEGORY_META,
   PRIMARY_POI_CATEGORIES,
   SECONDARY_POI_CATEGORIES,
@@ -93,6 +95,7 @@ export function LayerControls({
   poiStatus,
   usedFallback,
 }: LayerControlsProps) {
+  const { lang, t } = useLanguage();
   return (
     <div className="space-y-5 p-4">
       {/* Office & Commute Target */}
@@ -124,10 +127,10 @@ export function LayerControls({
                 color: isPickingOffice ? '#ffffff' : 'var(--text-secondary)',
                 borderColor: isPickingOffice ? 'var(--accent)' : 'var(--border-subtle)',
               }}
-              title="Click on the map to move the office pin"
+              title={t('explore.moveTitle')}
             >
               <Crosshair className="w-3.5 h-3.5" />
-              {isPickingOffice ? 'Click map...' : 'Move'}
+              {isPickingOffice ? t('explore.clickMap') : t('explore.moveBtn')}
             </button>
             {!office.isDefault && (
               <button
@@ -139,7 +142,7 @@ export function LayerControls({
                   color: 'var(--text-secondary)',
                   borderColor: 'var(--border-subtle)',
                 }}
-                title="Reset to Centralen (T-Centralen)"
+                title={t('explore.resetOfficeTitle')}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -151,7 +154,7 @@ export function LayerControls({
           <div className="flex items-center justify-between text-xs">
             <label htmlFor="max-commute-slider" className="font-medium flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-              Max commute time
+              {t('explore.maxCommuteLabel')}
             </label>
             <span
               className="tabular-nums font-bold px-2 py-0.5 rounded-full text-xs"
@@ -160,12 +163,12 @@ export function LayerControls({
                 color: 'var(--accent)',
               }}
             >
-              {maxCommuteMinutes} min
+              {t('explore.minutesValue', { min: maxCommuteMinutes })}
             </span>
           </div>
           <input
             id="max-commute-slider"
-            aria-label="Max commute time"
+            aria-label={t('explore.maxCommuteLabel')}
             type="range"
             min={15}
             max={60}
@@ -177,10 +180,10 @@ export function LayerControls({
           <div className="flex justify-between text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
             <span>15m</span>
             <span>30m</span>
-            <span>60m target</span>
+            <span>{t('explore.target60m')}</span>
           </div>
           <p className="text-[11px] pt-1" style={{ color: 'var(--text-muted)' }}>
-            Winter pace (4.5 km/h). Walks over 10 min are flagged.
+            {t('explore.winterPaceNote')}
           </p>
         </div>
       </section>
@@ -195,7 +198,7 @@ export function LayerControls({
       >
         <h3 className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
           <Layers className="w-3.5 h-3.5" />
-          Map Overlays
+          {t('explore.mapOverlays')}
         </h3>
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -211,7 +214,7 @@ export function LayerControls({
           >
             <span className="flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5" />
-              Commute Zones
+              {t('explore.commuteZones')}
             </span>
           </button>
           <button
@@ -227,22 +230,26 @@ export function LayerControls({
           >
             <span className="flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5" />
-              Suburb Zones
+              {t('explore.suburbZones')}
             </span>
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-1 rounded-full inline-block" style={{ backgroundColor: 'var(--sl-red)' }} />
-            Red Line (T13/T14)
+            {t('explore.redLine')}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-1 rounded-full inline-block" style={{ backgroundColor: 'var(--sl-green)' }} />
-            Green Line (T17–T19)
+            {t('explore.greenLine')}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-1 rounded-full inline-block" style={{ backgroundColor: 'var(--sl-blue)' }} />
-            Blue Line (T10/T11)
+            {t('explore.blueLine')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-1 rounded-full inline-block" style={{ backgroundColor: 'var(--sl-commuter)' }} />
+            {t('explore.commuterLine')}
           </span>
         </div>
       </section>
@@ -258,20 +265,20 @@ export function LayerControls({
       >
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-            Daily Essentials
+            {t('explore.dailyEssentials')}
           </h3>
           {poiStatus === 'loading' && (
             <span className="text-[11px]" style={{ color: 'var(--accent)' }}>
-              Loading OSM...
+              {t('explore.loadingOsm')}
             </span>
           )}
           {poiStatus === 'ready' && usedFallback && (
             <span
               className="text-[11px]"
               style={{ color: 'var(--text-muted)' }}
-              title="Showing curated Stockholm dataset while OpenStreetMap Overpass is busy"
+              title={t('explore.curatedBackupTitle')}
             >
-              Curated backup
+              {t('explore.curatedBackup')}
             </span>
           )}
         </div>
@@ -295,7 +302,7 @@ export function LayerControls({
                 }}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
-                {meta.shortLabel}
+                {getPoiCategoryShortLabel(cat, lang)}
               </button>
             );
           })}
@@ -304,7 +311,7 @@ export function LayerControls({
         <div className="pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
           <h4 className="text-[11px] font-semibold uppercase tracking-wider mb-2 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
             <Sparkles className="w-3 h-3" />
-            Lifestyle & Services
+            {t('explore.lifestyleCulture')}
           </h4>
           <div className="flex flex-wrap gap-1.5">
             {SECONDARY_POI_CATEGORIES.map((cat) => {
@@ -325,7 +332,7 @@ export function LayerControls({
                   }}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  {meta.shortLabel}
+                  {getPoiCategoryShortLabel(cat, lang)}
                 </button>
               );
             })}
@@ -338,38 +345,38 @@ export function LayerControls({
           style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
         >
           <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-            Stockholm Transit Symbols
+            {t('explore.transitSymbolsTitle')}
           </div>
           <div className="grid grid-cols-1 gap-1">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black bg-white border-2 shrink-0" style={{ borderColor: 'var(--sl-red)', color: 'var(--sl-red)' }}>
                 T
               </span>
-              <span><strong>Tunnelbana</strong> — Red, Green &amp; Blue metro lines</span>
+              <span><strong>Tunnelbana</strong> — {t('explore.symbol.T.desc')}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white shrink-0" style={{ backgroundColor: '#BE185D' }}>
                 J
               </span>
-              <span><strong>Järnväg</strong> — Pendeltåg commuter &amp; regional rail</span>
+              <span><strong>{t('explore.symbol.J.name')}</strong> — {t('explore.symbol.J.desc')}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white shrink-0" style={{ backgroundColor: '#D97706' }}>
                 L
               </span>
-              <span><strong>Lokalbanor</strong> — Trams &amp; Tvärbanan</span>
+              <span><strong>{t('explore.symbol.L.name')}</strong> — {t('explore.symbol.L.desc')}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white shrink-0" style={{ backgroundColor: '#0284C7' }}>
                 B
               </span>
-              <span><strong>Buss</strong> — SL buses &amp; blue bus hubs</span>
+              <span><strong>{t('explore.symbol.B.name')}</strong> — {t('explore.symbol.B.desc')}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white shrink-0" style={{ backgroundColor: '#0D9488' }}>
                 F
               </span>
-              <span><strong>Färja</strong> — SL commuter &amp; archipelago ferries</span>
+              <span><strong>{t('explore.symbol.F.name')}</strong> — {t('explore.symbol.F.desc')}</span>
             </div>
           </div>
         </div>

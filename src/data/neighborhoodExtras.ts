@@ -351,4 +351,99 @@ export const NEIGHBORHOOD_EXTRAS: Record<string, NeighborhoodExtra> = {
     annualEvents: ['Tom Tits science weeks', 'Södertälje Canal boat festival', 'Torekällberget traditional Christmas market'],
     localTips: ['SJ/Mälartåg regional trains reach Stockholm Central in ~20 min; Pendeltåg ~43 min.', 'Major life-science & engineering employers nearby.'],
   },
+  arstaberg: {
+    parksAndNature: ['Årstaskogen forest trails', 'Årstafältet parklands', 'Årstaviken water paths'],
+    annualEvents: ['Årstafältet summer festivals', 'Liljeholmen waterfront markets'],
+    localTips: ['6-minute Pendeltåg to Stockholm City plus direct Tvärbanan tram to Liljeholmen and Sickla.', 'Quiet modern blocks tucked just above Årstaskogen.'],
+  },
+  alvsjo: {
+    parksAndNature: ['Älvsjöskogen nature reserve', 'Långbro Park', 'Älvsjöbadet outdoor pool'],
+    annualEvents: ['Stockholmsmässan fairs (Nordic Gardens, Furniture Fair, Comic Con)', 'Långbro Park summer concerts'],
+    localTips: ['9 minutes on Pendeltåg to Stockholm City with both Södertälje and Nynäshamn trains stopping.', 'Långbro Värdshus is a top neighborhood dining spot.'],
+  },
+  stuvsta: {
+    parksAndNature: ['Kräppladalen trails', 'Rågsveds friområde', 'Gömmaren reserve nearby'],
+    annualEvents: ['Huddinge summer park days', 'Stuvsta local spring market'],
+    localTips: ['12-minute Pendeltåg hop to Stockholm City from a calm garden-villa station.', 'Great middle ground between Stockholm city and Huddinge.'],
+  },
+  flemingsberg: {
+    parksAndNature: ['Flemingsbergsskogen nature reserve', 'Flottsbro ski hill & lake beach', 'Orlången trails'],
+    annualEvents: ['Södertörn University academic & cultural weeks', 'Flottsbro winter ski season'],
+    localTips: ['18 minutes to Stockholm City by Pendeltåg and 12 min by SJ/Mälartåg regional train.', 'Major hub for Karolinska Hospital and Södertörn University.'],
+  },
+  tullinge: {
+    parksAndNature: ['Lida Friluftsgård & Lake Getaren', 'Tullingesjön shoreline', 'Pålamalm forest reserve'],
+    annualEvents: ['Lida summer trail runs & MTB races', 'Tullinge local harvest market'],
+    localTips: ['22 minutes by Pendeltåg to Stockholm City with forested trails starting right behind the villas.', 'Lida outdoor center offers skating, skiing, and lakeside saunas.'],
+  },
+  ronninge: {
+    parksAndNature: ['Lake Uttran & Lake Flaten', 'Garnuddens badplats', 'Sörmlandsleden trails'],
+    annualEvents: ['Rönninge summer lakeside concerts', 'Salem cultural week'],
+    localTips: ['30 minutes by Pendeltåg to Stockholm City from a picturesque wooden-villa village.', 'Lake Uttran is popular for summer swims and winter ice skating.'],
+  },
+  trangsund: {
+    parksAndNature: ['Lake Drevviken shorelines', 'Nytorps Mosse', 'Skogås-Trångsund paths'],
+    annualEvents: ['Drevviken winter skating weekend', 'Trångsund summer waterfront days'],
+    localTips: ['18 minutes on Pendeltåg 42X/43 directly to Stockholm City.', 'Quiet residential pockets right along Lake Drevviken.'],
+  },
+  skogas: {
+    parksAndNature: ['Drevviken Lyckebybadsplatsen', 'Länna nature trails', 'Skogås pine hills'],
+    annualEvents: ['Skogås Centrum seasonal markets', 'Drevviken midsummer'],
+    localTips: ['20 minutes to Stockholm City by Pendeltåg; Länna retail park is a quick bus ride south.', 'Indoor shopping right beside the covered station bridge.'],
+  },
+  vega: {
+    parksAndNature: ['Rudan nature reserve', 'Drevviken northern trails', 'Vega pocket parks'],
+    annualEvents: ['Vega Vardagstorget neighborhood festivals', 'Rudan outdoor runs'],
+    localTips: ['22 minutes by Pendeltåg from a modern 2019 station with heated bridge.', 'One of southern Stockholm’s newest urban districts with new apartments and cafes.'],
+  },
+  jordbro: {
+    parksAndNature: ['Gullringskärret nature reserve', 'Jordbromalm pine forest', 'Rudan trails nearby'],
+    annualEvents: ['Jordbro Kulturhus community festivals', 'Haninge sports weekends'],
+    localTips: ['27 minutes by Pendeltåg to Stockholm City.', 'Very accessible rents close to large Haninge forest reserves.'],
+  },
+  vasterhaninge: {
+    parksAndNature: ['Årsta havsbad beaches', 'Haninge golf & forest trails', 'Southern archipelago ferries'],
+    annualEvents: ['Årsta havsbad summer market', 'Västerhaninge autumn fair'],
+    localTips: ['31 minutes by Pendeltåg to Stockholm City; Bus 846 links to Utö archipelago ferries.', 'Quiet small-town feel with fast direct rail.'],
+  },
+  nynashamn: {
+    parksAndNature: ['Strandvägen sea cliffs (Ringvägen)', 'Nickstabadet beach', 'Landsort & Nåttarö islands'],
+    annualEvents: ['Nynäshamn Harbor Festival', 'Baltic Sea sailing regattas'],
+    localTips: ['59 minutes direct on Pendeltåg 43 to Stockholm City with a guaranteed seat.', 'Ideal if you want coastal archipelago living with single-seat rail access.'],
+  },
+  helenelund: {
+    parksAndNature: ['Edsviken waterfront', 'Tegelhagen nature reserve', 'Silverdal parks'],
+    annualEvents: ['Edsvik summer art exhibitions', 'Sollentuna winter skating on Edsviken'],
+    localTips: ['13 minutes to Stockholm City by Pendeltåg and a short walk across the bridge to Kista.', 'Popular quiet villa pocket for tech and city commuters alike.'],
+  },
+  rotebro: {
+    parksAndNature: ['Lake Rösjön & Törnskogen', 'Järvafältet northern trails', 'Norrviken northern shore'],
+    annualEvents: ['Rösjön summer swimming & paddling', 'Sollentuna outdoor orienteering'],
+    localTips: ['23 minutes by Pendeltåg to Stockholm City.', 'Easy access to both Willys/Coop retail and Törnskogen forests.'],
+  },
+  marsta: {
+    parksAndNature: ['Steninge Slott park', 'Lake Mälaren Sigtuna shore', 'Märsta forest trails'],
+    annualEvents: ['Steninge Christmas & summer markets', 'Sigtuna medieval festival nearby'],
+    localTips: ['38 minutes by Pendeltåg to Stockholm City and 15 min by Bus 583 to Arlanda Airport.', 'Convenient base for frequent flyers and airport staff.'],
+  },
+  spanga: {
+    parksAndNature: ['Järvafältet meadows', 'Solhem villa gardens', 'Spånga IP parklands'],
+    annualEvents: ['Spånga Torg Christmas market', 'Bromsten & Solhem local fairs'],
+    localTips: ['12 minutes by Pendeltåg straight to Stockholm City via Sundbyberg.', 'Spånga Konditori on the square is famous across Stockholm for pastries.'],
+  },
+  barkarby: {
+    parksAndNature: ['Järvafältet nature reserve', 'Barkarby nature trails', 'Säbysjön lake'],
+    annualEvents: ['Barkarbystaden street food & markets', 'Järfälla cycling days'],
+    localTips: ['15 minutes by Pendeltåg to Stockholm City; Blue Line metro extension arriving soon.', 'Walkable modern blocks right beside IKEA and Stockholm Quality Outlet.'],
+  },
+  kungsangen: {
+    parksAndNature: ['Lake Mälaren bays & beaches', 'Lillsjön nature reserve', 'Almare-Stäket trails'],
+    annualEvents: ['Kungsängen summer harbor day', 'Upplands-Bro cultural week'],
+    localTips: ['29 minutes by Pendeltåg 43 directly to Stockholm City.', 'Scenic Mälaren views and family-friendly rents.'],
+  },
+  bro: {
+    parksAndNature: ['Lejondalssjön lake & forest', 'Assursjön nature reserve', 'Bro Hof coastal paths'],
+    annualEvents: ['Bro Hof golf tournaments', 'Upplands-Bro autumn harvest fair'],
+    localTips: ['35 minutes by Pendeltåg 43 directly to Stockholm City.', 'Spacious countryside feel with direct single-train access to T-Centralen.'],
+  },
 };

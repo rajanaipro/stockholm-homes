@@ -1,4 +1,10 @@
-import type { LiveStockholmWeather, PoiCategory, PoiItem } from '../types';
+import type {
+  Language,
+  LiveStockholmWeather,
+  PoiCategory,
+  PoiItem,
+  SafetyRefreshSnapshot,
+} from '../types';
 
 const DB_NAME = 'stockholm_explorer_data_v1';
 const STORE_NAME = 'kv';
@@ -147,7 +153,7 @@ export async function saveCachedCategoryPois(
   });
 }
 
-export type ExternalPoiSourceKey = 'wikipedia' | 'sl';
+export type ExternalPoiSourceKey = 'wikipedia' | 'wikipedia_sv' | 'sl';
 
 export async function loadCachedSourcePois(
   source: ExternalPoiSourceKey,
@@ -169,12 +175,15 @@ export async function saveCachedSourcePois(
   });
 }
 
-export async function loadAllCachedPois(): Promise<PoiItem[]> {
-  const [catLists, wikiList, slList] = await Promise.all([
+export async function loadAllCachedPois(lang: Language = 'en'): Promise<PoiItem[]> {
+  const [catLists, wikiEnList, wikiSvList, slList] = await Promise.all([
     Promise.all(ALL_POI_CATEGORIES.map((c) => loadCachedCategoryPois(c))),
     loadCachedSourcePois('wikipedia'),
+    lang === 'sv' ? loadCachedSourcePois('wikipedia_sv') : Promise.resolve(null),
     loadCachedSourcePois('sl'),
   ]);
+  const wikiList =
+    lang === 'sv' && wikiSvList && wikiSvList.length > 0 ? wikiSvList : wikiEnList;
   const byId = new Map<string, PoiItem>();
   for (const list of [...catLists, wikiList, slList]) {
     if (list && list.length > 0) {
@@ -202,6 +211,22 @@ export async function loadCachedWeather(): Promise<LiveStockholmWeather | null> 
 export async function saveCachedWeather(weather: LiveStockholmWeather): Promise<void> {
   await kvSet('weather', {
     data: weather,
+    cachedAt: new Date().toISOString(),
+  });
+}
+
+export async function loadCachedSafetyData(
+  ignoreExpiry = false
+): Promise<SafetyRefreshSnapshot | null> {
+  const record = await kvGet<{ data: SafetyRefreshSnapshot; cachedAt: string }>('safety');
+  if (!record?.data) return null;
+  if (!ignoreExpiry && !isCacheFresh(record.cachedAt)) return null;
+  return record.data;
+}
+
+export async function saveCachedSafetyData(snapshot: SafetyRefreshSnapshot): Promise<void> {
+  await kvSet('safety', {
+    data: snapshot,
     cachedAt: new Date().toISOString(),
   });
 }

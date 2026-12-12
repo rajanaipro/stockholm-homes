@@ -31,7 +31,7 @@ const POI_SVG_GLYPHS: Record<PoiCategory, string> = {
 const iconCache = new Map<string, L.DivIcon>();
 
 export function getMetroStationIcon(
-  lineKind: 'red' | 'green' | 'blue' | 'interchange',
+  lineKind: 'red' | 'green' | 'blue' | 'commuter' | 'interchange',
   reachable: boolean
 ): L.DivIcon {
   const key = `metro:${lineKind}:${reachable ? 'ok' : 'far'}`;
@@ -45,14 +45,17 @@ export function getMetroStationIcon(
         ? '#D71D24'
         : lineKind === 'blue'
           ? '#0079C2'
-          : '#179D4D';
+          : lineKind === 'commuter'
+            ? '#BE185D'
+            : '#179D4D';
+  const glyph = lineKind === 'commuter' ? 'J' : 'T';
   const size = lineKind === 'interchange' ? 22 : reachable ? 18 : 14;
   const fontSize = lineKind === 'interchange' ? 11 : reachable ? 10 : 8;
   const opacity = reachable ? 1 : 0.72;
 
   const icon = L.divIcon({
     className: 'metro-t-marker',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:#ffffff;color:${borderColor};border:2px solid ${borderColor};box-shadow:0 1px 4px rgba(0,0,0,0.34);font-family:Inter,sans-serif;font-weight:900;font-size:${fontSize}px;opacity:${opacity};">T</div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:#ffffff;color:${borderColor};border:2px solid ${borderColor};box-shadow:0 1px 4px rgba(0,0,0,0.34);font-family:Inter,sans-serif;font-weight:900;font-size:${fontSize}px;opacity:${opacity};">${glyph}</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -(size / 2)],

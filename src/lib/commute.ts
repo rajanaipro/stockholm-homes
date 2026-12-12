@@ -4,17 +4,31 @@ import {
   METRO_STATIONS,
 } from '../data/metro';
 import {
+  COMMUTER_TRANSFER_PENALTY_MINUTES,
   TRANSFER_PENALTY_MINUTES,
   WALK_DETOUR_FACTOR,
   WALK_SPEED_KMH,
   WINTER_WALK_WARNING_MINUTES,
   type CatchZone,
+  type CommuteLeg,
   type CommuteResult,
   type LatLng,
   type MetroLineColor,
   type MetroStation,
   type OfficeLocation,
+  type TransitModeId,
 } from '../types';
+
+function inferTransitMode(line: MetroLineColor, stationId: string): TransitModeId {
+  if (line === 'red') return 'red_metro';
+  if (line === 'green') return 'green_metro';
+  if (line === 'blue') return 'blue_metro';
+  const branches = METRO_STATION_MAP[stationId]?.branches ?? [];
+  if (branches.some((b) => b.startsWith('Bus'))) return 'bus';
+  if (branches.some((b) => b.startsWith('L'))) return 'tram';
+  if (branches.some((b) => b.startsWith('RB'))) return 'roslagsbanan';
+  return 'pendeltag';
+}
 
 const EARTH_RADIUS_KM = 6371;
 
@@ -90,7 +104,10 @@ function getAdjacency(): Adjacency {
             nodeKey: `${station.id}:${toLine}`,
             stationId: station.id,
             line: toLine,
-            minutes: TRANSFER_PENALTY_MINUTES,
+            minutes:
+              toLine === 'commuter'
+                ? COMMUTER_TRANSFER_PENALTY_MINUTES
+                : TRANSFER_PENALTY_MINUTES,
             isTransfer: true,
           });
         }
@@ -105,7 +122,12 @@ function getAdjacency(): Adjacency {
 interface ShortestPathResult {
   minutes: number;
   transferStation: MetroStation | null;
+  transferStations: MetroStation[];
   usedLines: MetroLineColor[];
+  stopsCount: number;
+  transfersCount: number;
+  stationPath: string[];
+  legs: CommuteLeg[];
 }
 
 export function findShortestMetroPath(
@@ -116,7 +138,16 @@ export function findShortestMetroPath(
   const dest = METRO_STATION_MAP[destStationId];
   if (!origin || !dest) return null;
   if (originStationId === destStationId) {
-    return { minutes: 0, transferStation: null, usedLines: [origin.lines[0]] };
+    return {
+      minutes: 0,
+      transferStation: null,
+      transferStations: [],
+      usedLines: [origin.lines[0]],
+      stopsCount: 0,
+      transfersCount: 0,
+      stationPath: [originStationId],
+      legs: [],
+    };
   }
 
   const adj = getAdjacency();
@@ -165,24 +196,90 @@ export function findShortestMetroPath(
 
   if (!bestDestKey || !Number.isFinite(bestDestCost)) return null;
 
-  let transferStation: MetroStation | null = null;
+  const transferStations: MetroStation[] = [];
+  const stationPathRev: string[] = [destStationId];
+  const revSteps: {
+    fromStationId: string;
+    toStationId: string;
+    line: MetroLineColor;
+    isTransfer: boolean;
+    stepMinutes: number;
+  }[] = [];
+  let stopsCount = 0;
+  let transfersCount = 0;
   const lineSet = new Set<MetroLineColor>();
   let cursor: string | undefined = bestDestKey;
   while (cursor) {
-    const [, line] = cursor.split(':') as [string, MetroLineColor];
+    const [toStationId, line] = cursor.split(':') as [string, MetroLineColor];
     lineSet.add(line);
     const step = prev.get(cursor);
     if (!step) break;
+    const [fromStationId] = step.fromKey.split(':');
+    const stepMinutes = (dist.get(cursor) ?? 0) - (dist.get(step.fromKey) ?? 0);
+    revSteps.push({
+      fromStationId,
+      toStationId,
+      line,
+      isTransfer: step.isTransfer,
+      stepMinutes,
+    });
     if (step.isTransfer) {
-      transferStation = METRO_STATION_MAP[step.stationId] ?? null;
+      transfersCount += 1;
+      const st = METRO_STATION_MAP[step.stationId];
+      if (st) transferStations.push(st);
+    } else {
+      stopsCount += 1;
+      stationPathRev.push(fromStationId);
     }
     cursor = step.fromKey;
+  }
+  transferStations.reverse();
+  const transferStation = transferStations[0] ?? null;
+  const orderedSteps = revSteps.reverse();
+
+  const legs: CommuteLeg[] = [];
+  for (const s of orderedSteps) {
+    const fromName = METRO_STATION_MAP[s.fromStationId]?.name ?? s.fromStationId;
+    const toName = METRO_STATION_MAP[s.toStationId]?.name ?? s.toStationId;
+    if (s.isTransfer) {
+      legs.push({
+        kind: 'transfer',
+        minutes: s.stepMinutes,
+        fromLabel: fromName,
+        toLabel: toName,
+        line: s.line,
+        mode: inferTransitMode(s.line, s.toStationId),
+      });
+    } else {
+      const mode = inferTransitMode(s.line, s.fromStationId);
+      const prevLeg = legs[legs.length - 1];
+      if (prevLeg && prevLeg.kind === 'ride' && prevLeg.line === s.line && prevLeg.mode === mode) {
+        prevLeg.minutes += s.stepMinutes;
+        prevLeg.toLabel = toName;
+        prevLeg.stops = (prevLeg.stops ?? 0) + 1;
+      } else {
+        legs.push({
+          kind: 'ride',
+          minutes: s.stepMinutes,
+          fromLabel: fromName,
+          toLabel: toName,
+          line: s.line,
+          mode,
+          stops: 1,
+        });
+      }
+    }
   }
 
   return {
     minutes: bestDestCost,
     transferStation,
+    transferStations,
     usedLines: Array.from(lineSet),
+    stopsCount,
+    transfersCount,
+    stationPath: stationPathRev.reverse(),
+    legs,
   };
 }
 
@@ -198,12 +295,16 @@ function nearestStations(point: LatLng, count: number): { station: MetroStation;
 export function computeCommute(
   from: LatLng,
   office: OfficeLocation,
-  maxMinutes: number
+  maxMinutes: number,
+  options?: { assumedWalkToStationMinutes?: number }
 ): CommuteResult {
-  const directWalkMinutes = Math.round(estimateWalkMinutes(haversineKm(from, office)));
+  const distanceToOfficeKm = haversineKm(from, office);
+  const directWalkMinutes = Math.round(estimateWalkMinutes(distanceToOfficeKm));
+  const useAssumedOriginWalk =
+    typeof options?.assumedWalkToStationMinutes === 'number' && distanceToOfficeKm >= 0.25;
 
   let best: CommuteResult = {
-    totalMinutes: directWalkMinutes,
+    totalMinutes: useAssumedOriginWalk ? Infinity : directWalkMinutes,
     walkToStationMinutes: directWalkMinutes,
     trainMinutes: 0,
     walkFromStationMinutes: 0,
@@ -214,7 +315,18 @@ export function computeCommute(
     originStation: null,
     destStation: null,
     transferStation: null,
+    transferStations: [],
     usedLines: [],
+    stopsCount: 0,
+    transfersCount: 0,
+    legs: [
+      {
+        kind: 'walk',
+        minutes: directWalkMinutes,
+        fromLabel: 'Home',
+        toLabel: office.name,
+      },
+    ],
   };
 
   const originCandidates = nearestStations(from, 3);
@@ -222,15 +334,35 @@ export function computeCommute(
 
   for (const orig of originCandidates) {
     for (const dest of destCandidates) {
-      if (orig.station.id === dest.station.id) continue;
+      if (orig.station.id === dest.station.id && !useAssumedOriginWalk) continue;
       const path = findShortestMetroPath(orig.station.id, dest.station.id);
       if (!path) continue;
-      const walkTo = Math.round(orig.walkMinutes);
+      const walkTo = useAssumedOriginWalk
+        ? options!.assumedWalkToStationMinutes!
+        : Math.round(orig.walkMinutes);
       const walkFrom = Math.round(dest.walkMinutes);
       const totalWalk = walkTo + walkFrom;
       const total = walkTo + path.minutes + walkFrom;
 
       if (total < best.totalMinutes) {
+        const legs: CommuteLeg[] = [];
+        if (walkTo > 0) {
+          legs.push({
+            kind: 'walk',
+            minutes: walkTo,
+            fromLabel: 'Home',
+            toLabel: orig.station.name,
+          });
+        }
+        legs.push(...path.legs);
+        if (walkFrom > 0) {
+          legs.push({
+            kind: 'walk',
+            minutes: walkFrom,
+            fromLabel: dest.station.name,
+            toLabel: office.name,
+          });
+        }
         best = {
           totalMinutes: total,
           walkToStationMinutes: walkTo,
@@ -243,10 +375,22 @@ export function computeCommute(
           originStation: orig.station,
           destStation: dest.station,
           transferStation: path.transferStation,
+          transferStations: path.transferStations,
           usedLines: path.usedLines,
+          stopsCount: path.stopsCount,
+          transfersCount: path.transfersCount,
+          legs,
         };
       }
     }
+  }
+
+  if (!Number.isFinite(best.totalMinutes)) {
+    return {
+      ...best,
+      totalMinutes: directWalkMinutes,
+      withinLimit: directWalkMinutes <= maxMinutes,
+    };
   }
 
   return best;

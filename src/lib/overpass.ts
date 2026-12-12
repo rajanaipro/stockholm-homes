@@ -8,8 +8,10 @@ import {
   CACHE_TTL_DAYS,
   type DataCacheMeta,
   loadCachedCategoryPois,
+  loadCachedSafetyData,
   loadCachedSourcePois,
   saveCachedCategoryPois,
+  saveCachedSafetyData,
   saveCachedSourcePois,
   saveCacheMeta,
 } from './dataCache';
@@ -18,8 +20,9 @@ import {
   fetchWikipediaStockholmPois,
   mergeAndDeduplicatePois,
 } from './externalPoiSources';
+import { fetchCrimeAndSafetySnapshot } from './safetyCache';
 import { fetchStockholmWeather } from './weather';
-import type { LatLng, PoiCategory, PoiItem } from '../types';
+import type { Language, LatLng, PoiCategory, PoiItem } from '../types';
 
 export interface PoiCategoryMeta {
   label: string;
@@ -52,6 +55,41 @@ export const POI_CATEGORY_META: Record<PoiCategory, PoiCategoryMeta> = {
   airport: { label: 'Airports & Express Hubs', shortLabel: 'Airports', group: 'primary', color: '#0369A1' },
   ferry: { label: 'Ferries & Boat Piers (F)', shortLabel: 'Ferries (F)', group: 'primary', color: '#0D9488' },
 };
+
+const POI_CATEGORY_SV: Record<PoiCategory, { label: string; shortLabel: string }> = {
+  ica: { label: 'ICA-butiker', shortLabel: 'ICA' },
+  hemkop: { label: 'Hemköp', shortLabel: 'Hemköp' },
+  coop: { label: 'Coop', shortLabel: 'Coop' },
+  gym: { label: 'Gym & träning', shortLabel: 'Gym' },
+  salon: { label: 'Salonger (hår & skönhet)', shortLabel: 'Salonger' },
+  park: { label: 'Parker & stränder', shortLabel: 'Parker' },
+  school: { label: 'Skolor & förskolor', shortLabel: 'Skolor' },
+  university: { label: 'Högskolor & universitet', shortLabel: 'Universitet' },
+  office_complex: { label: 'Kontorskomplex & företagsparker', shortLabel: 'Kontor' },
+  pharmacy: { label: 'Apotek', shortLabel: 'Apotek' },
+  clinic: { label: 'Vårdcentraler', shortLabel: 'Vårdcentral' },
+  other_grocer: { label: 'Övriga matbutiker (Willys, Lidl, City Gross)', shortLabel: 'Övrig mat' },
+  pub_restaurant: { label: 'Pubar & restauranger', shortLabel: 'Mat & dryck' },
+  cinema: { label: 'Biografer', shortLabel: 'Bio' },
+  library: { label: 'Bibliotek', shortLabel: 'Bibliotek' },
+  mall: { label: 'Köpcentrum & gallerior', shortLabel: 'Köpcentrum' },
+  museum_historic: { label: 'Museer & historia', shortLabel: 'Museer' },
+  train_station: { label: 'Pendeltåg & tågstationer (J)', shortLabel: 'Tåg (J)' },
+  tram_stop: { label: 'Spårvagn & Tvärbanan (L)', shortLabel: 'Spårvagn (L)' },
+  bus_stop: { label: 'SL-bussar & knutpunkter (B)', shortLabel: 'Buss (B)' },
+  airport: { label: 'Flygplatser & expressterminaler', shortLabel: 'Flygplats' },
+  ferry: { label: 'Färjor & båtbryggor (F)', shortLabel: 'Färja (F)' },
+};
+
+export function getPoiCategoryLabel(category: PoiCategory, lang: Language = 'en'): string {
+  return lang === 'sv' ? POI_CATEGORY_SV[category].label : POI_CATEGORY_META[category].label;
+}
+
+export function getPoiCategoryShortLabel(category: PoiCategory, lang: Language = 'en'): string {
+  return lang === 'sv'
+    ? POI_CATEGORY_SV[category].shortLabel
+    : POI_CATEGORY_META[category].shortLabel;
+}
 
 export const PRIMARY_POI_CATEGORIES: PoiCategory[] = [
   'ica',
@@ -111,62 +149,64 @@ export function toEnglishFriendlyUrl(url: string): string {
   }
 }
 
-export function getPoiWebsiteUrl(poi: PoiItem): string | null {
+export function getPoiWebsiteUrl(poi: PoiItem, lang: Language = 'en'): string | null {
+  const wrap = (url: string) => (lang === 'sv' ? url : toEnglishFriendlyUrl(url));
   if (poi.website) {
-    return toEnglishFriendlyUrl(poi.website);
+    return wrap(poi.website);
   }
   const lower = poi.name.toLowerCase();
   if (poi.category === 'ica' || /\bica\b/.test(lower)) {
-    return toEnglishFriendlyUrl('https://www.ica.se/butiker/');
+    return wrap('https://www.ica.se/butiker/');
   }
   if (poi.category === 'hemkop' || lower.includes('hemköp') || lower.includes('hemkop')) {
-    return toEnglishFriendlyUrl('https://www.hemkop.se/butiker');
+    return wrap('https://www.hemkop.se/butiker');
   }
   if (poi.category === 'coop' || /\bcoop\b/.test(lower)) {
-    return toEnglishFriendlyUrl('https://www.coop.se/butiker-erbjudanden/');
+    return wrap('https://www.coop.se/butiker-erbjudanden/');
   }
   if (lower.includes('willys')) {
-    return toEnglishFriendlyUrl('https://www.willys.se/butiker');
+    return wrap('https://www.willys.se/butiker');
   }
   if (lower.includes('lidl')) {
-    return toEnglishFriendlyUrl('https://www.lidl.se/c/hitta-butik/s10021536');
+    return wrap('https://www.lidl.se/c/hitta-butik/s10021536');
   }
   if (lower.includes('city gross')) {
-    return toEnglishFriendlyUrl('https://www.citygross.se/butiker');
+    return wrap('https://www.citygross.se/butiker');
   }
   if (lower.includes('sats')) {
-    return 'https://www.sats.se/en/';
+    return lang === 'sv' ? 'https://www.sats.se/' : 'https://www.sats.se/en/';
   }
   if (lower.includes('friskis')) {
-    return toEnglishFriendlyUrl('https://www.friskissvettis.se/stockholm');
+    return wrap('https://www.friskissvettis.se/stockholm');
   }
   if (lower.includes('fitness24seven')) {
-    return 'https://se.fitness24seven.com/en/';
+    return lang === 'sv' ? 'https://se.fitness24seven.com/' : 'https://se.fitness24seven.com/en/';
   }
   if (lower.includes('nordic wellness')) {
-    return toEnglishFriendlyUrl('https://nordicwellness.se/');
+    return wrap('https://nordicwellness.se/');
   }
   if (lower.includes('apoteket')) {
-    return toEnglishFriendlyUrl('https://www.apoteket.se/');
+    return wrap('https://www.apoteket.se/');
   }
   if (lower.includes('apotek hjärtat') || lower.includes('hjartat')) {
-    return toEnglishFriendlyUrl('https://www.apotekhjartat.se/');
+    return wrap('https://www.apotekhjartat.se/');
   }
   if (lower.includes('kronans apotek')) {
-    return toEnglishFriendlyUrl('https://www.kronansapotek.se/');
+    return wrap('https://www.kronansapotek.se/');
   }
   if (lower.includes('filmstaden')) {
-    return toEnglishFriendlyUrl('https://www.filmstaden.se/');
+    return wrap('https://www.filmstaden.se/');
   }
   if (poi.category === 'library' || lower.includes('bibliotek')) {
-    return 'https://biblioteket.stockholm.se/en';
+    return lang === 'sv' ? 'https://biblioteket.stockholm.se/' : 'https://biblioteket.stockholm.se/en';
   }
   if (
     poi.category === 'train_station' ||
     poi.category === 'tram_stop' ||
-    poi.category === 'bus_stop'
+    poi.category === 'bus_stop' ||
+    poi.category === 'ferry'
   ) {
-    return 'https://sl.se/en';
+    return lang === 'sv' ? 'https://sl.se/' : 'https://sl.se/en';
   }
   return null;
 }
@@ -297,32 +337,83 @@ interface OverpassElement {
 }
 
 export function getTypicalHoursForPoi(
-  poi: Pick<PoiItem, 'category' | 'name'>
+  poi: Pick<PoiItem, 'category' | 'name'>,
+  lang: Language = 'en'
 ): string | undefined {
   const n = poi.name.toLowerCase();
   if (poi.category === 'ica' || poi.category === 'hemkop' || poi.category === 'coop' || poi.category === 'other_grocer') {
     if (n.includes('maxi') || n.includes('kvantum')) {
-      return 'Typical: Daily 07:00–22:00 or 23:00 (verify via link)';
+      return lang === 'sv'
+        ? 'Vanligtvis: Dagligen 07:00–22:00 eller 23:00 (kolla länk)'
+        : 'Typical: Daily 07:00–22:00 or 23:00 (verify via link)';
     }
-    return 'Typical: Daily 07:00–22:00 (verify via link)';
+    return lang === 'sv'
+      ? 'Vanligtvis: Dagligen 07:00–22:00 (kolla länk)'
+      : 'Typical: Daily 07:00–22:00 (verify via link)';
   }
   if (poi.category === 'gym') {
-    if (n.includes('fitness24seven')) return 'Typical: Open 24/7 with member keycard';
-    if (n.includes('sats') || n.includes('nordic wellness') || n.includes('friskis')) {
-      return 'Typical: Mon–Fri 06:00–22:00, Sat–Sun 08:00–20:00';
+    if (n.includes('fitness24seven')) {
+      return lang === 'sv' ? 'Vanligtvis: Öppet dygnet runt med medlemskort' : 'Typical: Open 24/7 with member keycard';
     }
-    return 'Typical: Mon–Fri 06:30–22:00, Sat–Sun 08:00–20:00';
+    if (n.includes('sats') || n.includes('nordic wellness') || n.includes('friskis')) {
+      return lang === 'sv'
+        ? 'Vanligtvis: Mån–fre 06:00–22:00, lör–sön 08:00–20:00'
+        : 'Typical: Mon–Fri 06:00–22:00, Sat–Sun 08:00–20:00';
+    }
+    return lang === 'sv'
+      ? 'Vanligtvis: Mån–fre 06:30–22:00, lör–sön 08:00–20:00'
+      : 'Typical: Mon–Fri 06:30–22:00, Sat–Sun 08:00–20:00';
   }
-  if (poi.category === 'mall') return 'Typical: Mon–Fri 10:00–20:00, Sat–Sun 10:00–18:00';
-  if (poi.category === 'pharmacy') return 'Typical: Mon–Fri 09:00–19:00, Sat 10:00–16:00';
-  if (poi.category === 'library') return 'Typical: Mon–Thu 10:00–19:00, Fri–Sat 10:00–16:00';
-  if (poi.category === 'museum_historic') return 'Typical: Tue–Sun 11:00–17:00 (many closed Mon)';
-  if (poi.category === 'salon') return 'Typical: Mon–Fri 09:00–18:00, Sat 10:00–15:00';
-  if (poi.category === 'pub_restaurant') return 'Typical: Daily 11:30–23:00 (pubs later Fri–Sat)';
-  if (poi.category === 'cinema') return 'Typical: Daily 13:00–22:30 (showtime-dependent)';
-  if (poi.category === 'clinic') return 'Typical: Mon–Fri 08:00–17:00 (1177/booking)';
-  if (poi.category === 'airport') return 'Typical: 24/7 airport & express transfers (check flight/SL schedule)';
-  if (poi.category === 'ferry') return 'Typical: Daily 06:30–22:00 (SL boat lines 80/82/89)';
+  if (poi.category === 'mall') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Mån–fre 10:00–20:00, lör–sön 10:00–18:00'
+      : 'Typical: Mon–Fri 10:00–20:00, Sat–Sun 10:00–18:00';
+  }
+  if (poi.category === 'pharmacy') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Mån–fre 09:00–19:00, lör 10:00–16:00'
+      : 'Typical: Mon–Fri 09:00–19:00, Sat 10:00–16:00';
+  }
+  if (poi.category === 'library') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Mån–tor 10:00–19:00, fre–lör 10:00–16:00'
+      : 'Typical: Mon–Thu 10:00–19:00, Fri–Sat 10:00–16:00';
+  }
+  if (poi.category === 'museum_historic') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Tis–sön 11:00–17:00 (ofta stängt mån)'
+      : 'Typical: Tue–Sun 11:00–17:00 (many closed Mon)';
+  }
+  if (poi.category === 'salon') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Mån–fre 09:00–18:00, lör 10:00–15:00'
+      : 'Typical: Mon–Fri 09:00–18:00, Sat 10:00–15:00';
+  }
+  if (poi.category === 'pub_restaurant') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Dagligen 11:30–23:00 (pubar senare fre–lör)'
+      : 'Typical: Daily 11:30–23:00 (pubs later Fri–Sat)';
+  }
+  if (poi.category === 'cinema') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Dagligen 13:00–22:30 (beroende på visningar)'
+      : 'Typical: Daily 13:00–22:30 (showtime-dependent)';
+  }
+  if (poi.category === 'clinic') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Mån–fre 08:00–17:00 (1177/tidsbokning)'
+      : 'Typical: Mon–Fri 08:00–17:00 (1177/booking)';
+  }
+  if (poi.category === 'airport') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Öppet dygnet runt (se flyg-/SL-tidtabell)'
+      : 'Typical: 24/7 airport & express transfers (check flight/SL schedule)';
+  }
+  if (poi.category === 'ferry') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Dagligen 06:30–22:00 (SL-båt 80/82/89)'
+      : 'Typical: Daily 06:30–22:00 (SL boat lines 80/82/89)';
+  }
   return undefined;
 }
 
@@ -453,6 +544,7 @@ export interface CacheAllOptions {
   signal?: AbortSignal;
   forceRefresh?: boolean;
   politeDelayMs?: number;
+  lang?: Language;
   onIncrementalPois?: (pois: PoiItem[]) => void;
 }
 
@@ -464,7 +556,8 @@ export async function cacheAllStockholmData(
   const signal = options?.signal;
   const forceRefresh = Boolean(options?.forceRefresh);
   const politeDelayMs = options?.politeDelayMs ?? (fetcher === fetch ? 900 : 0);
-  const total = ALL_POI_CATEGORIES.length + 2; // 22 OSM categories + Wikipedia + SL
+  const lang: Language = options?.lang ?? 'en';
+  const total = ALL_POI_CATEGORIES.length + 4; // 22 OSM categories + EN Wikipedia + SV Wikipedia + SL + Crime & Safety
   let completed = 0;
   let accumulated: PoiItem[] = [];
 
@@ -506,24 +599,47 @@ export async function cacheAllStockholmData(
 
   const wikipediaTask = async () => {
     if (signal?.aborted) return;
-    let items = !forceRefresh ? await loadCachedSourcePois('wikipedia') : null;
-    if (!items || items.length === 0) {
-      items = await fetchWikipediaStockholmPois(
+    let itemsEn = !forceRefresh ? await loadCachedSourcePois('wikipedia') : null;
+    if (!itemsEn || itemsEn.length === 0) {
+      itemsEn = await fetchWikipediaStockholmPois(
         fetcher,
         signal,
-        fetcher === fetch ? 450 : 0
+        fetcher === fetch ? 450 : 0,
+        'en'
       );
-      if (!signal?.aborted && items.length > 0) {
-        await saveCachedSourcePois('wikipedia', items);
+      if (!signal?.aborted && itemsEn.length > 0) {
+        await saveCachedSourcePois('wikipedia', itemsEn);
       }
     }
-    pushIncremental(items);
+    if (lang === 'en') pushIncremental(itemsEn);
     completed++;
     onProgress?.({
       completed,
       total,
       currentCategory: 'museum_historic',
-      stageLabel: 'Wikipedia Landmarks',
+      stageLabel: 'Wikipedia Landmarks (EN)',
+    });
+
+    if (signal?.aborted) return;
+    let itemsSv = !forceRefresh ? await loadCachedSourcePois('wikipedia_sv') : null;
+    if (!itemsSv || itemsSv.length === 0) {
+      itemsSv = await fetchWikipediaStockholmPois(
+        fetcher,
+        signal,
+        fetcher === fetch ? 450 : 0,
+        'sv'
+      );
+      if (!signal?.aborted && itemsSv.length > 0) {
+        await saveCachedSourcePois('wikipedia_sv', itemsSv);
+      }
+    }
+    if (lang === 'sv') pushIncremental(itemsSv.length > 0 ? itemsSv : itemsEn);
+    completed++;
+    onProgress?.({
+      completed,
+      total,
+      currentCategory: 'museum_historic',
+      stageLabel: 'Wikipedia Landmarks (SV)',
     });
   };
 
@@ -546,7 +662,25 @@ export async function cacheAllStockholmData(
     });
   };
 
-  await Promise.all([overpassQueue(), wikipediaTask(), slTask()]);
+  const safetyTask = async () => {
+    if (signal?.aborted) return;
+    let snapshot = !forceRefresh ? await loadCachedSafetyData() : null;
+    if (!snapshot) {
+      snapshot = await fetchCrimeAndSafetySnapshot(fetcher, signal);
+      if (!signal?.aborted) {
+        await saveCachedSafetyData(snapshot);
+      }
+    }
+    completed++;
+    onProgress?.({
+      completed,
+      total,
+      currentCategory: 'clinic',
+      stageLabel: 'Crime & Safety (Polisen & Brå)',
+    });
+  };
+
+  await Promise.all([overpassQueue(), wikipediaTask(), slTask(), safetyTask()]);
 
   if (!signal?.aborted) {
     await fetchStockholmWeather();
@@ -560,7 +694,7 @@ export async function cacheAllStockholmData(
     suburbsCount: NEIGHBORHOODS.length,
     stationsCount: METRO_STATIONS.length,
     stationDetailsCount: Object.keys(STATION_DETAILS).length,
-    sourcesCached: ['OpenStreetMap', 'Wikipedia', 'SL'],
+    sourcesCached: ['OpenStreetMap', 'Wikipedia (EN & SV)', 'SL', 'Polisen & Brå'],
     ttlDays: CACHE_TTL_DAYS,
   };
   if (!signal?.aborted) {

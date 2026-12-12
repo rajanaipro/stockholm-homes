@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CENTRALEN_DESTINATION } from '../../data/metro';
 import { FALLBACK_POIS } from '../../data/fallbackPois';
-import { retrieveAssistantResponse } from '../assistantRetriever';
+import { SV_CONTENT_PACK } from '../../data/sv';
+import { retrieveAssistantResponse, type RetrieverContext } from '../assistantRetriever';
 
 const baseCtx = {
   office: CENTRALEN_DESTINATION,
@@ -156,7 +157,7 @@ describe('assistantRetriever', () => {
     expect(solna.matchedNeighborhoodId).toBe('solna-centrum');
 
     const barkarby = retrieveAssistantResponse('What is Barkarby like?', baseCtx);
-    expect(barkarby.matchedNeighborhoodId).toBe('jarfalla');
+    expect(barkarby.matchedNeighborhoodId).toBe('barkarby');
 
     const typo = retrieveAssistantResponse('Tell me about vasatan', baseCtx);
     expect(typo.matchedNeighborhoodId).toBe('vasastan');
@@ -171,6 +172,30 @@ describe('assistantRetriever', () => {
     expect(retrieveAssistantResponse('shopping in arenastaden', baseCtx).matchedNeighborhoodId).toBe('solna-centrum');
     expect(retrieveAssistantResponse('things to do in saltsjobaden', baseCtx).matchedNeighborhoodId).toBe('nacka');
     expect(retrieveAssistantResponse('cafes in sofo', baseCtx).matchedNeighborhoodId).toBe('sodermalm');
-    expect(retrieveAssistantResponse('commute from flemingsberg', baseCtx).matchedNeighborhoodId).toBe('huddinge');
+    expect(retrieveAssistantResponse('commute from flemingsberg', baseCtx).matchedNeighborhoodId).toBe('flemingsberg');
+  });
+
+  it('answers Swedish queries in Swedish with native Swedish links', () => {
+    const svCtx: RetrieverContext = {
+      ...baseCtx,
+      lang: 'sv',
+      svContent: SV_CONTENT_PACK,
+    };
+
+    const gymRes = retrieveAssistantResponse('Finns det gym i Alvik?', svCtx);
+    expect(gymRes.matchedNeighborhoodId).toBe('alvik');
+    expect(gymRes.instantAnswer).toMatch(/Närliggande platser:/);
+    expect(gymRes.facts.some((f) => f.title.startsWith('Område: Alvik'))).toBe(true);
+
+    const cmpRes = retrieveAssistantResponse('Jämför Vasastan och Södermalm', svCtx);
+    expect(cmpRes.actions.focusNeighborhoodIds).toEqual(
+      expect.arrayContaining(['vasastan', 'sodermalm'])
+    );
+    expect(cmpRes.instantAnswer).toContain('Jämför 2 områden:');
+
+    const todoRes = retrieveAssistantResponse('Vad kan man göra i Hornstull?', svCtx);
+    expect(todoRes.instantAnswer).toContain('Att göra i Hornstull:');
+    const suburbSec = todoRes.facts.find((f) => f.title.includes('Hornstull'));
+    expect(suburbSec?.links?.some((l) => l.url.includes('qasa.se/se/'))).toBe(true);
   });
 });

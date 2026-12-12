@@ -1,3 +1,5 @@
+import { useLanguage } from '../i18n/LanguageContext';
+import type { TranslationKey } from '../i18n/translations';
 import type { CardinalDirection, NeighboringSuburb } from '../lib/areaFilters';
 import type { Neighborhood } from '../types';
 
@@ -14,20 +16,26 @@ export function AdjacentCompass({
   selectedNeighborhoodIds,
   onToggleNeighborhood,
 }: AdjacentCompassProps) {
+  const { t } = useLanguage();
   const currentSelected = selectedNeighborhoodIds.includes(currentHood.id);
   const byDir = new Map<CardinalDirection, NeighboringSuburb>();
   for (const n of neighbors) {
     byDir.set(n.direction, n);
   }
 
+  function dirLabel(dir: CardinalDirection): string {
+    return t(`areas.compass.${dir}` as TranslationKey);
+  }
+
   function renderSlot(dir: CardinalDirection) {
     const item = byDir.get(dir);
+    const localizedDir = dirLabel(dir);
     if (!item) {
       return (
         <span
           className="text-[10px] font-medium select-none opacity-40 px-1.5"
           style={{ color: 'var(--text-muted)' }}
-          aria-label={`No ${dir} neighbor`}
+          aria-label={t('areas.noNeighbor', { dir: localizedDir })}
         >
           —
         </span>
@@ -45,10 +53,14 @@ export function AdjacentCompass({
           borderColor: selected ? 'var(--accent)' : 'var(--border-subtle)',
           color: selected ? 'var(--accent)' : 'var(--text-secondary)',
         }}
-        title={`Toggle ${item.hood.name} (${item.distanceKm.toFixed(1)} km ${item.direction})`}
+        title={t('areas.toggleNeighborTitle', {
+          name: item.hood.name,
+          km: item.distanceKm.toFixed(1),
+          dir: localizedDir,
+        })}
       >
         <span className="truncate">{item.hood.name}</span>
-        <span className="opacity-65 ml-0.5 shrink-0">({item.direction})</span>
+        <span className="opacity-65 ml-0.5 shrink-0">({localizedDir})</span>
       </button>
     );
   }
@@ -73,7 +85,7 @@ export function AdjacentCompass({
           type="button"
           aria-pressed={currentSelected}
           onClick={() => onToggleNeighborhood(currentHood)}
-          title={`Toggle ${currentHood.name}`}
+          title={t('areas.toggleSelfTitle', { name: currentHood.name })}
           className="relative inline-flex items-center justify-center shrink-0 cursor-pointer group"
         >
           <svg viewBox="0 0 64 64" className="w-[60px] h-[60px]" aria-hidden="true">
@@ -110,7 +122,7 @@ export function AdjacentCompass({
               fontWeight="700"
               fill="var(--accent)"
             >
-              N
+              {dirLabel('N')}
             </text>
             <text
               x="32"
@@ -120,7 +132,7 @@ export function AdjacentCompass({
               fontWeight="600"
               fill="var(--text-muted)"
             >
-              S
+              {dirLabel('S')}
             </text>
             <text
               x="12"
@@ -130,7 +142,7 @@ export function AdjacentCompass({
               fontWeight="600"
               fill="var(--text-muted)"
             >
-              W
+              {dirLabel('W')}
             </text>
             <text
               x="52"
@@ -140,7 +152,7 @@ export function AdjacentCompass({
               fontWeight="600"
               fill="var(--text-muted)"
             >
-              E
+              {dirLabel('E')}
             </text>
 
             {/* 4-Point Compass Rose */}

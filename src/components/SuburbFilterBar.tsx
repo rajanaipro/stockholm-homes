@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, CloudSnow, Search, Sun, Wind } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { computeWeatherAdvisory, describeWeatherCode } from '../lib/weather';
 import {
   CENTRALEN_TIME_BANDS,
   CORRIDOR_OPTIONS,
+  getCorridorLabel,
+  getPoiFilterGroupLabel,
   POI_FILTER_GROUPS,
   type CentralenTimeBandId,
   type CorridorOption,
   type PoiFilterGroupId,
 } from '../lib/areaFilters';
 import {
-  POI_CATEGORY_META,
+  getPoiCategoryShortLabel,
   PRIMARY_POI_CATEGORIES,
   SECONDARY_POI_CATEGORIES,
 } from '../lib/overpass';
-import type { PoiCategory } from '../types';
+import type { LiveStockholmWeather, PoiCategory } from '../types';
 
 const ALL_AMENITY_CATEGORIES: PoiCategory[] = [
   ...PRIMARY_POI_CATEGORIES,
@@ -39,6 +43,7 @@ export interface SuburbFilterBarProps {
   minRentSek: number;
   maxRentSek: number;
   onRentRangeChange: (minRentSek: number, maxRentSek: number) => void;
+  liveWeather?: LiveStockholmWeather | null;
 }
 
 export function SuburbFilterBar({
@@ -59,6 +64,7 @@ export function SuburbFilterBar({
   minRentSek,
   maxRentSek,
   onRentRangeChange,
+  liveWeather = null,
 }: SuburbFilterBarProps) {
   const [corridorMenuOpen, setCorridorMenuOpen] = useState(false);
   const [corridorMenuPos, setCorridorMenuPos] = useState<{ top: number; left: number }>({
@@ -89,14 +95,25 @@ export function SuburbFilterBar({
   const amenityBtnRef = useRef<HTMLButtonElement | null>(null);
   const amenityPopoverRef = useRef<HTMLDivElement | null>(null);
 
+  const [weatherExpanded, setWeatherExpanded] = useState(false);
+  const [weatherMenuPos, setWeatherMenuPos] = useState<{ top: number; left: number }>({
+    top: 96,
+    left: 600,
+  });
+  const weatherBtnRef = useRef<HTMLButtonElement | null>(null);
+  const weatherPopoverRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    if (!poiMenuOpen && !corridorMenuOpen && !timeMenuOpen && !amenityMenuOpen) return;
+    if (!poiMenuOpen && !corridorMenuOpen && !timeMenuOpen && !amenityMenuOpen && !weatherExpanded) {
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setPoiMenuOpen(false);
         setCorridorMenuOpen(false);
         setTimeMenuOpen(false);
         setAmenityMenuOpen(false);
+        setWeatherExpanded(false);
       }
     };
     const onMouseDown = (e: MouseEvent) => {
@@ -137,6 +154,15 @@ export function SuburbFilterBar({
       ) {
         setAmenityMenuOpen(false);
       }
+      if (
+        weatherExpanded &&
+        weatherPopoverRef.current &&
+        !weatherPopoverRef.current.contains(target) &&
+        weatherBtnRef.current &&
+        !weatherBtnRef.current.contains(target)
+      ) {
+        setWeatherExpanded(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('mousedown', onMouseDown);
@@ -144,7 +170,22 @@ export function SuburbFilterBar({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('mousedown', onMouseDown);
     };
-  }, [poiMenuOpen, corridorMenuOpen, timeMenuOpen, amenityMenuOpen]);
+  }, [poiMenuOpen, corridorMenuOpen, timeMenuOpen, amenityMenuOpen, weatherExpanded]);
+
+  function toggleWeatherPopover() {
+    if (!weatherExpanded && weatherBtnRef.current) {
+      const rect = weatherBtnRef.current.getBoundingClientRect();
+      setWeatherMenuPos({
+        top: Math.round(rect.bottom + 6),
+        left: Math.min(window.innerWidth - 332, Math.max(12, Math.round(rect.right - 320))),
+      });
+    }
+    setCorridorMenuOpen(false);
+    setTimeMenuOpen(false);
+    setPoiMenuOpen(false);
+    setAmenityMenuOpen(false);
+    setWeatherExpanded((v) => !v);
+  }
 
   function toggleCorridorPopover() {
     if (!corridorMenuOpen && corridorBtnRef.current) {
@@ -202,42 +243,42 @@ export function SuburbFilterBar({
     setAmenityMenuOpen((o) => !o);
   }
 
+  const { lang, t } = useLanguage();
+
   const corridorSummaryLabel =
     selectedCorridors.length === 0
-      ? 'All corridors'
+      ? t('filters.allCorridors')
       : selectedCorridors.length <= 2
-        ? selectedCorridors.join(', ')
-        : `${selectedCorridors.length} corridors`;
+        ? selectedCorridors.map((c) => getCorridorLabel(c, lang)).join(', ')
+        : t('filters.corridorsCount', { count: selectedCorridors.length });
 
   const timeSummaryLabel =
     selectedTimeBands.length === 0
-      ? 'Any time'
+      ? t('filters.anyTime')
       : selectedTimeBands.length <= 2
         ? selectedTimeBands
             .map((id) => CENTRALEN_TIME_BANDS.find((b) => b.id === id)?.label ?? id)
             .join(', ')
-        : `${selectedTimeBands.length} ranges`;
+        : t('filters.timeBandsCount', { count: selectedTimeBands.length });
 
   const poiSummaryLabel =
     selectedPoiGroups.length === 0
-      ? 'Any'
+      ? t('filters.anyOption')
       : selectedPoiGroups.length <= 2
-        ? selectedPoiGroups
-            .map((id) => POI_FILTER_GROUPS.find((g) => g.id === id)?.label ?? id)
-            .join(', ')
-        : `${selectedPoiGroups.length} selected`;
+        ? selectedPoiGroups.map((id) => getPoiFilterGroupLabel(id, lang)).join(', ')
+        : t('filters.selectedCount', { count: selectedPoiGroups.length });
 
   const amenitySummaryLabel =
     selectedPoiCategories.length === 0
-      ? 'Any'
+      ? t('filters.anyOption')
       : selectedPoiCategories.length <= 2
-        ? selectedPoiCategories.map((c) => POI_CATEGORY_META[c].shortLabel).join(', ')
-        : `${selectedPoiCategories.length} selected`;
+        ? selectedPoiCategories.map((c) => getPoiCategoryShortLabel(c, lang)).join(', ')
+        : t('filters.selectedCount', { count: selectedPoiCategories.length });
 
   return (
     <div
       role="region"
-      aria-label="Suburb filters"
+      aria-label={t('filters.regionAria')}
       data-tour="filter-bar"
       className="shrink-0 border-b px-3 py-1.5 flex items-center gap-2 overflow-x-auto whitespace-nowrap text-[10px] z-20"
       style={{
@@ -255,8 +296,8 @@ export function SuburbFilterBar({
           type="text"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search suburb/station…"
-          aria-label="Search suburbs"
+          placeholder={t('filters.searchPlaceholder')}
+          aria-label={t('filters.searchAria')}
           className="w-36 xl:w-44 rounded-md border pl-6 pr-2 py-1 text-[10px] outline-none focus:border-[var(--accent)]"
           style={{
             backgroundColor: 'var(--bg-app)',
@@ -269,13 +310,13 @@ export function SuburbFilterBar({
       {/* Multi-Select Transit Corridors */}
       <div className="flex items-center gap-1 shrink-0">
         <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-          Transit corridors:
+          {t('filters.corridorsLabel')}
         </span>
         <button
           ref={corridorBtnRef}
           type="button"
           aria-expanded={corridorMenuOpen}
-          aria-label="Filter by transit corridors"
+          aria-label={t('filters.corridorsAria')}
           onClick={toggleCorridorPopover}
           className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold cursor-pointer"
           style={{
@@ -295,7 +336,7 @@ export function SuburbFilterBar({
             <div
               ref={corridorPopoverRef}
               role="dialog"
-              aria-label="Select transit corridors"
+              aria-label={t('filters.corridorsDialogAria')}
               className="fixed z-[2500] w-72 rounded-xl border p-3 shadow-xl space-y-2 whitespace-normal"
               style={{
                 top: `${corridorMenuPos.top}px`,
@@ -306,7 +347,7 @@ export function SuburbFilterBar({
               }}
             >
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-bold">Transit corridors (multi-select)</span>
+                <span className="font-bold">{t('filters.corridorsTitle')}</span>
                 {selectedCorridors.length > 0 && (
                   <button
                     type="button"
@@ -314,7 +355,7 @@ export function SuburbFilterBar({
                     className="underline font-semibold cursor-pointer"
                     style={{ color: 'var(--accent)' }}
                   >
-                    Clear corridors
+                    {t('filters.clearCorridors')}
                   </button>
                 )}
               </div>
@@ -337,7 +378,7 @@ export function SuburbFilterBar({
                         onChange={() => onToggleCorridor(c)}
                         className="accent-[var(--accent)] cursor-pointer"
                       />
-                      <span className="truncate">{c}</span>
+                      <span className="truncate">{getCorridorLabel(c, lang)}</span>
                     </label>
                   );
                 })}
@@ -353,13 +394,13 @@ export function SuburbFilterBar({
       {/* Multi-Select Time to T-Centralen Filter */}
       <div className="flex items-center gap-1 shrink-0">
         <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-          To T-Centralen:
+          {t('filters.toCentralenLabel')}
         </span>
         <button
           ref={timeBtnRef}
           type="button"
           aria-expanded={timeMenuOpen}
-          aria-label="Filter by time to T-Centralen"
+          aria-label={t('filters.toCentralenAria')}
           onClick={toggleTimePopover}
           className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold cursor-pointer"
           style={{
@@ -379,7 +420,7 @@ export function SuburbFilterBar({
             <div
               ref={timePopoverRef}
               role="dialog"
-              aria-label="Select time to T-Centralen"
+              aria-label={t('filters.toCentralenDialogAria')}
               className="fixed z-[2500] w-64 rounded-xl border p-3 shadow-xl space-y-2 whitespace-normal"
               style={{
                 top: `${timeMenuPos.top}px`,
@@ -390,7 +431,7 @@ export function SuburbFilterBar({
               }}
             >
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-bold">To T-Centralen (multi-select)</span>
+                <span className="font-bold">{t('filters.toCentralenTitle')}</span>
                 {selectedTimeBands.length > 0 && (
                   <button
                     type="button"
@@ -398,7 +439,7 @@ export function SuburbFilterBar({
                     className="underline font-semibold cursor-pointer"
                     style={{ color: 'var(--accent)' }}
                   >
-                    Clear times
+                    {t('filters.clearTimes')}
                   </button>
                 )}
               </div>
@@ -437,13 +478,13 @@ export function SuburbFilterBar({
           <span className="h-4 w-px shrink-0" style={{ backgroundColor: 'var(--border-subtle)' }} />
           <div className="flex items-center gap-1 shrink-0">
             <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-              POIs:
+              {t('filters.poisLabel')}
             </span>
             <button
               ref={poiBtnRef}
               type="button"
               aria-expanded={poiMenuOpen}
-              aria-label="Filter by POI categories"
+              aria-label={t('filters.poisAria')}
               onClick={togglePoiPopover}
               className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold cursor-pointer"
               style={{
@@ -463,7 +504,7 @@ export function SuburbFilterBar({
                 <div
                   ref={popoverRef}
                   role="dialog"
-                  aria-label="Select POI categories"
+                  aria-label={t('filters.poisDialogAria')}
                   className="fixed z-[2500] w-72 rounded-xl border p-3 shadow-xl space-y-2 whitespace-normal"
                   style={{
                     top: `${menuPos.top}px`,
@@ -474,7 +515,7 @@ export function SuburbFilterBar({
                   }}
                 >
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold">Must include POIs (multi-select)</span>
+                    <span className="font-bold">{t('filters.poisTitle')}</span>
                     {selectedPoiGroups.length > 0 && onClearPoiGroups && (
                       <button
                         type="button"
@@ -482,7 +523,7 @@ export function SuburbFilterBar({
                         className="underline font-semibold cursor-pointer"
                         style={{ color: 'var(--accent)' }}
                       >
-                        Clear POIs
+                        {t('filters.clearPois')}
                       </button>
                     )}
                   </div>
@@ -505,7 +546,7 @@ export function SuburbFilterBar({
                             onChange={() => onTogglePoiGroup(group.id)}
                             className="accent-[var(--accent)] cursor-pointer"
                           />
-                          <span className="truncate">{group.label}</span>
+                          <span className="truncate">{getPoiFilterGroupLabel(group.id, lang)}</span>
                         </label>
                       );
                     })}
@@ -523,13 +564,13 @@ export function SuburbFilterBar({
           <span className="h-4 w-px shrink-0" style={{ backgroundColor: 'var(--border-subtle)' }} />
           <div className="flex items-center gap-1 shrink-0">
             <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-              Amenities:
+              {t('filters.amenitiesLabel')}
             </span>
             <button
               ref={amenityBtnRef}
               type="button"
               aria-expanded={amenityMenuOpen}
-              aria-label="Filter by amenity categories"
+              aria-label={t('filters.amenitiesAria')}
               onClick={toggleAmenityPopover}
               className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold cursor-pointer"
               style={{
@@ -549,7 +590,7 @@ export function SuburbFilterBar({
                 <div
                   ref={amenityPopoverRef}
                   role="dialog"
-                  aria-label="Select amenity categories"
+                  aria-label={t('filters.amenitiesDialogAria')}
                   className="fixed z-[2500] w-80 max-h-80 overflow-y-auto rounded-xl border p-3 shadow-xl space-y-2 whitespace-normal"
                   style={{
                     top: `${amenityMenuPos.top}px`,
@@ -560,7 +601,7 @@ export function SuburbFilterBar({
                   }}
                 >
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold">Amenities by category (multi-select)</span>
+                    <span className="font-bold">{t('filters.amenitiesTitle')}</span>
                     {selectedPoiCategories.length > 0 && onClearPoiCategories && (
                       <button
                         type="button"
@@ -568,14 +609,13 @@ export function SuburbFilterBar({
                         className="underline font-semibold cursor-pointer"
                         style={{ color: 'var(--accent)' }}
                       >
-                        Clear amenities
+                        {t('filters.clearAmenities')}
                       </button>
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {ALL_AMENITY_CATEGORIES.map((cat) => {
                       const checked = selectedPoiCategories.includes(cat);
-                      const meta = POI_CATEGORY_META[cat];
                       return (
                         <label
                           key={cat}
@@ -592,7 +632,7 @@ export function SuburbFilterBar({
                             onChange={() => onTogglePoiCategory(cat)}
                             className="accent-[var(--accent)] cursor-pointer"
                           />
-                          <span className="truncate">{meta.shortLabel}</span>
+                          <span className="truncate">{getPoiCategoryShortLabel(cat, lang)}</span>
                         </label>
                       );
                     })}
@@ -610,14 +650,14 @@ export function SuburbFilterBar({
       {/* Qasa Rent Filter */}
       <div className="flex items-center gap-1 shrink-0">
         <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-          Rent:
+          {t('filters.rentLabel')}
         </span>
         <input
           type="number"
           step={1000}
           min={0}
           max={maxRentSek}
-          aria-label="Min rent SEK"
+          aria-label={t('filters.rentMinAria')}
           value={minRentSek}
           onChange={(e) => onRentRangeChange(Math.max(0, Number(e.target.value) || 0), maxRentSek)}
           className="w-20 rounded-md border px-2 py-1 text-[11px] tabular-nums"
@@ -632,7 +672,7 @@ export function SuburbFilterBar({
           type="number"
           step={1000}
           min={minRentSek}
-          aria-label="Max rent SEK"
+          aria-label={t('filters.rentMaxAria')}
           value={maxRentSek}
           onChange={(e) =>
             onRentRangeChange(minRentSek, Math.max(minRentSek, Number(e.target.value) || minRentSek))
@@ -644,15 +684,195 @@ export function SuburbFilterBar({
             color: 'var(--text-primary)',
           }}
         />
-        <span style={{ color: 'var(--text-muted)' }}>SEK</span>
+        <span style={{ color: 'var(--text-muted)' }}>{t('filters.rentCurrency')}</span>
         <span
           className="text-[9.5px] italic ml-0.5"
           style={{ color: 'var(--text-muted)' }}
-          title="Rent range is used only for rental site links and does not filter suburb cards"
+          title={t('filters.rentNoteTitle')}
         >
-          (for rental sites only)
+          {t('filters.rentNote')}
         </span>
       </div>
+
+      {/* Live Stockholm Weather Pill (right of rental filters) */}
+      {liveWeather && (
+        <>
+          <span className="h-4 w-px shrink-0" style={{ backgroundColor: 'var(--border-subtle)' }} />
+          <div data-tour="weather-pill" className="shrink-0 ml-auto">
+            <button
+              ref={weatherBtnRef}
+              type="button"
+              aria-expanded={weatherExpanded}
+              onClick={toggleWeatherPopover}
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold cursor-pointer transition-colors"
+              style={{
+                backgroundColor:
+                  liveWeather.severity === 'harsh' ? 'var(--warning-soft)' : 'var(--bg-muted)',
+                borderColor:
+                  liveWeather.severity === 'harsh' ? 'var(--warning)' : 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              {liveWeather.severity === 'mild' ? (
+                <Sun className="w-3 h-3 shrink-0" style={{ color: 'var(--accent)' }} />
+              ) : (
+                <CloudSnow className="w-3 h-3 shrink-0" style={{ color: 'var(--warning)' }} />
+              )}
+              <span>
+                {t('weather.summaryLine', {
+                  temp: liveWeather.temperatureC,
+                  feels: liveWeather.feelsLikeC,
+                  cond: describeWeatherCode(liveWeather.weatherCode, lang),
+                })}
+              </span>
+              <span className="inline-flex items-center gap-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                <Wind className="w-2.5 h-2.5" />
+                {liveWeather.windKmh} km/h
+              </span>
+              {weatherExpanded ? (
+                <ChevronUp className="w-3 h-3" style={{ color: 'var(--text-muted)' }} />
+              ) : (
+                <ChevronDown className="w-3 h-3" style={{ color: 'var(--text-muted)' }} />
+              )}
+            </button>
+
+            {weatherExpanded &&
+              createPortal(
+                <div
+                  ref={weatherPopoverRef}
+                  role="dialog"
+                  aria-label="Stockholm weather details"
+                  className="fixed z-[2500] w-80 rounded-xl border p-3 shadow-xl space-y-2 whitespace-normal text-[10px] leading-snug"
+                  style={{
+                    top: `${weatherMenuPos.top}px`,
+                    left: `${weatherMenuPos.left}px`,
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <div className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                    {
+                      computeWeatherAdvisory(
+                        liveWeather.temperatureC,
+                        liveWeather.windKmh,
+                        liveWeather.precipitationMm,
+                        liveWeather.weatherCode,
+                        lang
+                      ).advisory
+                    }
+                  </div>
+                  <div
+                    className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] tabular-nums"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    {liveWeather.tempMaxC !== undefined && liveWeather.tempMinC !== undefined && (
+                      <span>
+                        {t('weather.hiLoLabel')}{' '}
+                        <strong style={{ color: 'var(--text-primary)' }}>
+                          {liveWeather.tempMaxC}° / {liveWeather.tempMinC}°
+                        </strong>
+                      </span>
+                    )}
+                    {liveWeather.windGustsKmh !== undefined && (
+                      <span>
+                        {t('weather.gustsLabel')}{' '}
+                        <strong style={{ color: 'var(--text-primary)' }}>
+                          {liveWeather.windGustsKmh} km/h
+                        </strong>
+                      </span>
+                    )}
+                    {liveWeather.sunrise && liveWeather.sunset && (
+                      <span>
+                        {t('weather.daylightLabel')}{' '}
+                        <strong style={{ color: 'var(--text-primary)' }}>
+                          {liveWeather.sunrise}–{liveWeather.sunset}
+                        </strong>
+                        {liveWeather.daylightHours !== undefined
+                          ? ` (${liveWeather.daylightHours}h)`
+                          : ''}
+                      </span>
+                    )}
+                    {liveWeather.sunshineHours !== undefined &&
+                      liveWeather.uvIndexMax !== undefined && (
+                        <span>
+                          {t('weather.sunUvLabel')}{' '}
+                          <strong style={{ color: 'var(--text-primary)' }}>
+                            {liveWeather.sunshineHours}h · UV {liveWeather.uvIndexMax}
+                          </strong>
+                        </span>
+                      )}
+                    <span>
+                      {t('weather.rainSnowLabel')}{' '}
+                      <strong style={{ color: 'var(--text-primary)' }}>
+                        {liveWeather.rainMm ?? liveWeather.precipitationMm} mm
+                      </strong>
+                      {liveWeather.snowDepthCm && liveWeather.snowDepthCm > 0
+                        ? t('weather.snowSuffix', { cm: liveWeather.snowDepthCm })
+                        : ''}
+                      {liveWeather.precipProbMaxPct !== undefined
+                        ? ` · ${liveWeather.precipProbMaxPct}%`
+                        : ''}
+                    </span>
+                    {liveWeather.visibilityKm !== undefined && (
+                      <span>
+                        {t('weather.visibilityLabel')}{' '}
+                        <strong style={{ color: 'var(--text-primary)' }}>
+                          {liveWeather.visibilityKm} km
+                        </strong>
+                      </span>
+                    )}
+                  </div>
+                  {liveWeather.nextHours && liveWeather.nextHours.length > 0 && (
+                    <div className="grid grid-cols-4 gap-1 pt-1">
+                      {liveWeather.nextHours.map((pt) => (
+                        <div
+                          key={pt.timeLabel}
+                          className="rounded-md border px-1.5 py-0.5 text-center tabular-nums"
+                          style={{
+                            backgroundColor: 'var(--bg-muted)',
+                            borderColor: 'var(--border-subtle)',
+                          }}
+                        >
+                          <div className="text-[9px]" style={{ color: 'var(--text-muted)' }}>
+                            {pt.timeLabel}
+                          </div>
+                          <div className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                            {pt.tempC}°
+                          </div>
+                          <div className="text-[9px]" style={{ color: 'var(--text-muted)' }}>
+                            {pt.precipProbPct}%
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div
+                    className="flex items-center justify-between gap-2 pt-0.5"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <span>
+                      {t('weather.precipSummary', { mm: liveWeather.precipitationMm })}
+                      {liveWeather.extraWalkMinutes > 0
+                        ? t('weather.extraOutdoorWalk', { min: liveWeather.extraWalkMinutes })
+                        : ''}
+                    </span>
+                    <a
+                      href="https://open-meteo.com/en/docs#latitude=59.3293&longitude=18.0686&current=temperature_2m,apparent_temperature,precipitation,wind_speed_10m,weather_code&hourly=temperature_2m,precipitation,wind_speed_10m&timezone=Europe%2FStockholm"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {t('weather.sourceLink')}
+                    </a>
+                  </div>
+                </div>,
+                document.body
+              )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

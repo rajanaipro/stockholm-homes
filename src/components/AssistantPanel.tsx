@@ -16,8 +16,9 @@ import {
 } from 'lucide-react';
 import { METRO_STATIONS } from '../data/metro';
 import { NEIGHBORHOODS } from '../data/neighborhoods';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { DataCacheMeta } from '../lib/dataCache';
-import { POI_CATEGORY_META, type CacheAllProgress } from '../lib/overpass';
+import { getPoiCategoryShortLabel, type CacheAllProgress } from '../lib/overpass';
 import { retrieveAssistantResponse } from '../lib/assistantRetriever';
 import { llmClient, type LlmClientState } from '../lib/llmClient';
 import { FormattedAssistantText } from './FormattedAssistantText';
@@ -27,6 +28,7 @@ import type {
   LiveStockholmWeather,
   OfficeLocation,
   PoiItem,
+  SafetyRefreshSnapshot,
 } from '../types';
 
 export interface AssistantPanelProps {
@@ -51,14 +53,8 @@ export interface AssistantPanelProps {
   onCancelCacheAll?: () => void;
   onClearDataCache?: () => void;
   isCachingAll?: boolean;
+  safetySnapshot?: SafetyRefreshSnapshot | null;
 }
-
-const STARTER_PROMPTS = [
-  'Hornstull station exits & amenities',
-  'Gyms near Alvik & opening hours',
-  'Vasastan parks & annual events',
-  'Best winter commute suburbs',
-];
 
 export function AssistantPanel({
   isOpen,
@@ -82,17 +78,31 @@ export function AssistantPanel({
   onCancelCacheAll,
   onClearDataCache,
   isCachingAll = false,
+  safetySnapshot = null,
 }: AssistantPanelProps) {
+  const { lang, svContent, t } = useLanguage();
+  const starterPrompts = [
+    t('ai.starter1'),
+    t('ai.starter2'),
+    t('ai.starter3'),
+    t('ai.starter4'),
+  ];
   const [llmState, setLlmState] = useState<LlmClientState>(() => llmClient.getState());
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<AssistantMessage[]>([
+  const [messages, setMessages] = useState<AssistantMessage[]>(() => [
     {
       id: 'welcome',
       role: 'assistant',
       mode: 'instant',
-      text: 'Ask about any Stockholm suburb, Red/Green station exits & amenities, parks, annual events, or nearby POIs and hours. Asking a question also updates the map and Area card.',
+      text: t('ai.welcome'),
     },
   ]);
+
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === 'welcome' ? { ...m, text: t('ai.welcome') } : m))
+    );
+  }, [lang, t]);
   const [expandedFacts, setExpandedFacts] = useState<Record<string, boolean>>({});
   const [controlsExpanded, setControlsExpanded] = useState(false);
   const [lastNeighborhoodId, setLastNeighborhoodId] = useState<string | null>(null);
@@ -157,6 +167,9 @@ export function AssistantPanel({
       filteredNeighborhoodIds,
       lastNeighborhoodId,
       lastStationId,
+      lang,
+      svContent,
+      safetySnapshot,
     });
 
     if (retrieved.matchedNeighborhoodId) {
@@ -182,7 +195,7 @@ export function AssistantPanel({
       role: 'assistant',
       mode: useAi ? 'ai' : 'instant',
       isStreaming: useAi,
-      text: useAi ? 'Thinking from local Stockholm facts…' : retrieved.instantAnswer,
+      text: useAi ? t('ai.thinking') : retrieved.instantAnswer,
       facts: retrieved.facts,
       actions: retrieved.actions,
     };
@@ -196,13 +209,18 @@ export function AssistantPanel({
 
     if (useAi) {
       try {
-        const finalText = await llmClient.generate(query, retrieved.llmContext, (partial) => {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantMsgId ? { ...m, text: partial || m.text, isStreaming: true } : m
-            )
-          );
-        });
+        const finalText = await llmClient.generate(
+          query,
+          retrieved.llmContext,
+          (partial) => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId ? { ...m, text: partial || m.text, isStreaming: true } : m
+              )
+            );
+          },
+          lang
+        );
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantMsgId
@@ -270,11 +288,11 @@ export function AssistantPanel({
                   <div className="flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
                     <h2 id="assistant-panel-title" className="text-xs font-bold leading-tight truncate">
-                      Stockholm Explorer Assistant
+                      {t('ai.title')}
                     </h2>
                   </div>
                   <p className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
-                    Stations, exits, POI hours, parks &amp; events synced with the map.
+                    {t('ai.subtitle')}
                   </p>
                 </div>
                 <button
@@ -282,7 +300,7 @@ export function AssistantPanel({
                   onClick={onClose}
                   className="w-7 h-7 flex items-center justify-center rounded-md border cursor-pointer shrink-0"
                   style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
-                  aria-label="Close assistant"
+                  aria-label={t('ai.close')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -317,12 +335,14 @@ export function AssistantPanel({
                         />
                         <span className="truncate">
                           {llmState.status === 'downloading'
-                            ? 'Local AI: Downloading…'
+                            ? t('ai.statusDownloading')
                             : llmState.isEnabled
-                              ? `Local AI: Enabled (${llmState.backend === 'webgpu' ? 'WebGPU' : 'WASM'})`
+                              ? t('ai.statusEnabled', {
+                                  backend: llmState.backend === 'webgpu' ? 'WebGPU' : 'WASM',
+                                })
                               : llmState.isDownloaded
-                                ? 'Local AI: Disabled (Cached)'
-                                : 'Local AI: Disabled'}
+                                ? t('ai.statusCached')
+                                : t('ai.statusDisabled')}
                         </span>
                       </span>
                       <span
@@ -331,7 +351,9 @@ export function AssistantPanel({
                       >
                         <span className="inline-flex items-center gap-1">
                           <Database className="w-2.5 h-2.5" style={{ color: 'var(--accent)' }} />
-                          {cachedPoisCount > 0 ? `${cachedPoisCount.toLocaleString()} POIs` : 'Cache (60d)'}
+                          {cachedPoisCount > 0
+                            ? t('ai.poisChip', { count: cachedPoisCount.toLocaleString() })
+                            : t('ai.cache60d')}
                         </span>
                         {showControlsBody ? (
                           <ChevronUp className="w-3 h-3" />
@@ -347,7 +369,7 @@ export function AssistantPanel({
                         style={{ borderColor: 'var(--border-subtle)' }}
                       >
                         <div className="flex items-center justify-between gap-2 text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
-                          <span>Model profile</span>
+                          <span>{t('ai.modelProfile')}</span>
                           <span>
                             {llmState.profile.label} · {llmState.profile.sizeLabel}
                           </span>
@@ -369,7 +391,7 @@ export function AssistantPanel({
                             </div>
                             <div className="flex items-center justify-between text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
                               <span className="truncate max-w-[190px]">
-                                {llmState.progress?.file ?? 'Preparing model weights…'}
+                                {llmState.progress?.file ?? t('ai.preparingWeights')}
                               </span>
                               <button
                                 type="button"
@@ -377,7 +399,7 @@ export function AssistantPanel({
                                 className="underline font-semibold cursor-pointer"
                                 style={{ color: 'var(--accent)' }}
                               >
-                                Cancel
+                                {t('ai.cancel')}
                               </button>
                             </div>
                           </div>
@@ -386,7 +408,7 @@ export function AssistantPanel({
                         {llmState.status !== 'downloading' && !llmState.isDownloaded && (
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[9.5px]" style={{ color: 'var(--text-secondary)' }}>
-                              Instant Lookup active now.
+                              {t('ai.instantActiveNow')}
                             </span>
                             <button
                               type="button"
@@ -395,7 +417,7 @@ export function AssistantPanel({
                               style={{ backgroundColor: '#0065BD' }}
                             >
                               <Download className="w-3 h-3" />
-                              Download Local AI ({llmState.profile.sizeLabel})
+                              {t('ai.downloadBtn', { size: llmState.profile.sizeLabel })}
                             </button>
                           </div>
                         )}
@@ -419,7 +441,7 @@ export function AssistantPanel({
                               }}
                             >
                               <Power className="w-3 h-3" />
-                              {llmState.isEnabled ? 'Disable Local AI' : 'Enable Local AI'}
+                              {llmState.isEnabled ? t('ai.disableBtn') : t('ai.enableBtn')}
                             </button>
 
                             <button
@@ -433,7 +455,7 @@ export function AssistantPanel({
                               }}
                             >
                               <Trash2 className="w-3 h-3" />
-                              Delete Local Model
+                              {t('ai.deleteBtn')}
                             </button>
                           </div>
                         )}
@@ -452,11 +474,17 @@ export function AssistantPanel({
                           <div className="flex items-center justify-between gap-1.5 flex-wrap">
                             <span className="inline-flex items-center gap-1 text-[9.5px] font-semibold" style={{ color: 'var(--text-primary)' }}>
                               <Database className="w-3 h-3 shrink-0" style={{ color: 'var(--accent)' }} />
-                              Local Stockholm Cache {dataCacheMeta?.ttlDays ? `(${dataCacheMeta.ttlDays}d)` : '(60d)'}
+                              {t('ai.localCacheLabel', { ttl: dataCacheMeta?.ttlDays ?? 60 })}
                             </span>
                             <span className="text-[9.5px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                              {NEIGHBORHOODS.length} suburbs · {METRO_STATIONS.length} stations ·{' '}
-                              {cachedPoisCount > 0 ? `${cachedPoisCount.toLocaleString()} POIs saved` : 'curated POIs'}
+                              {t('ai.cacheStats', {
+                                suburbs: NEIGHBORHOODS.length,
+                                stations: METRO_STATIONS.length,
+                                pois:
+                                  cachedPoisCount > 0
+                                    ? t('ai.poisSaved', { count: cachedPoisCount.toLocaleString() })
+                                    : t('ai.curatedPois'),
+                              })}
                             </span>
                           </div>
 
@@ -473,8 +501,13 @@ export function AssistantPanel({
                               </div>
                               <div className="flex items-center justify-between gap-2 text-[9px]" style={{ color: 'var(--text-muted)' }}>
                                 <span className="truncate">
-                                  Caching {cacheProgress.completed}/{cacheProgress.total}:{' '}
-                                  {cacheProgress.stageLabel ?? POI_CATEGORY_META[cacheProgress.currentCategory].shortLabel}…
+                                  {t('ai.cachingProgress', {
+                                    completed: cacheProgress.completed,
+                                    total: cacheProgress.total,
+                                    stage:
+                                      cacheProgress.stageLabel ??
+                                      getPoiCategoryShortLabel(cacheProgress.currentCategory, lang),
+                                  })}
                                 </span>
                                 {onCancelCacheAll && (
                                   <button
@@ -483,7 +516,7 @@ export function AssistantPanel({
                                     className="underline font-semibold cursor-pointer shrink-0"
                                     style={{ color: 'var(--accent)' }}
                                   >
-                                    Cancel
+                                    {t('ai.cancel')}
                                   </button>
                                 )}
                               </div>
@@ -505,16 +538,16 @@ export function AssistantPanel({
                               >
                                 <RefreshCw className={`w-2.5 h-2.5 ${isCachingAll ? 'animate-spin' : ''}`} />
                                 {isCachingAll
-                                  ? 'Caching…'
+                                  ? t('ai.cachingBtn')
                                   : dataCacheMeta
-                                    ? 'Refresh Cache'
-                                    : 'Cache all POIs'}
+                                    ? t('ai.refreshCacheBtn')
+                                    : t('ai.cacheAllPoisBtn')}
                               </button>
                               {dataCacheMeta && onClearDataCache && !isCachingAll && (
                                 <button
                                   type="button"
                                   onClick={onClearDataCache}
-                                  aria-label="Clear cached Stockholm data"
+                                  aria-label={t('ai.clearCacheAria')}
                                   className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-medium cursor-pointer"
                                   style={{
                                     backgroundColor: 'var(--bg-surface)',
@@ -523,7 +556,7 @@ export function AssistantPanel({
                                   }}
                                 >
                                   <Trash2 className="w-2.5 h-2.5" />
-                                  Clear
+                                  {t('ai.clearBtn')}
                                 </button>
                               )}
                             </div>
@@ -545,15 +578,18 @@ export function AssistantPanel({
                   const filtCount = hasActiveSuburbFilter ? (filteredNeighborhoodIds?.length ?? 0) : 0;
                   const compareCount = selCount >= 2 ? selCount : filtCount >= 2 ? filtCount : 0;
                   if (compareCount < 2) return null;
-                  const sourceWord = selCount >= 2 ? 'selected' : 'filtered';
                   const label =
-                    compareCount > 10
-                      ? `Compare top 10 of ${compareCount} ${sourceWord} areas`
-                      : `Compare ${compareCount} ${sourceWord} areas`;
+                    selCount >= 2
+                      ? compareCount > 10
+                        ? t('ai.compareTop10Selected', { count: compareCount })
+                        : t('ai.compareSelected', { count: compareCount })
+                      : compareCount > 10
+                        ? t('ai.compareTop10Filtered', { count: compareCount })
+                        : t('ai.compareFiltered', { count: compareCount });
                   return (
                     <button
                       type="button"
-                      onClick={() => void handleAsk('Compare these areas')}
+                      onClick={() => void handleAsk(t('ai.compareQuery'))}
                       className="rounded-full border px-3 min-h-[36px] text-[11px] font-semibold text-left transition-colors cursor-pointer"
                       style={{
                         backgroundColor: 'var(--accent-soft)',
@@ -565,7 +601,7 @@ export function AssistantPanel({
                     </button>
                   );
                 })()}
-                {STARTER_PROMPTS.map((prompt) => (
+                {starterPrompts.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
@@ -600,8 +636,8 @@ export function AssistantPanel({
                     >
                       {!isUser && msg.mode && (
                         <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider opacity-80">
-                          <span>{msg.mode === 'ai' ? 'Local AI Summary' : 'Instant Lookup'}</span>
-                          {msg.isStreaming && <span>Generating…</span>}
+                          <span>{msg.mode === 'ai' ? t('ai.modeAi') : t('ai.modeInstant')}</span>
+                          {msg.isStreaming && <span>{t('ai.generating')}</span>}
                         </div>
                       )}
 
@@ -619,7 +655,7 @@ export function AssistantPanel({
                               key={lbl}
                               type="button"
                               onClick={() => onApplyActions(msg.actions!)}
-                              title="Show in left Areas panel and map"
+                              title={t('ai.syncTitle')}
                               className="rounded-full px-2 py-0.5 text-[10px] font-semibold underline decoration-dotted underline-offset-2 cursor-pointer transition-opacity hover:opacity-85"
                               style={{
                                 backgroundColor: 'var(--accent-soft)',
@@ -641,7 +677,7 @@ export function AssistantPanel({
                               }}
                             >
                               <Undo2 className="w-3 h-3" />
-                              Undo view
+                              {t('ai.undoView')}
                             </button>
                           )}
                         </div>
@@ -664,12 +700,12 @@ export function AssistantPanel({
                             {factsOpen ? (
                               <>
                                 <ChevronUp className="w-3.5 h-3.5" />
-                                Hide verified Stockholm details ({msg.facts.length})
+                                {t('ai.hideDetails', { count: msg.facts.length })}
                               </>
                             ) : (
                               <>
                                 <ChevronDown className="w-3.5 h-3.5" />
-                                View verified Stockholm details ({msg.facts.length})
+                                {t('ai.showDetails', { count: msg.facts.length })}
                               </>
                             )}
                           </button>
@@ -736,8 +772,8 @@ export function AssistantPanel({
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about a station, suburb, hours, parks…"
-                aria-label="Ask about Stockholm suburbs"
+                placeholder={t('ai.inputPlaceholder')}
+                aria-label={t('ai.inputAria')}
                 className="flex-1 min-h-[44px] rounded-xl border px-3 text-xs outline-none focus:border-[var(--accent)]"
                 style={{
                   backgroundColor: 'var(--bg-muted)',
@@ -748,7 +784,7 @@ export function AssistantPanel({
               <button
                 type="submit"
                 disabled={!input.trim()}
-                aria-label="Send question"
+                aria-label={t('ai.sendAria')}
                 className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-white transition-opacity disabled:opacity-40 cursor-pointer shrink-0"
                 style={{ backgroundColor: 'var(--accent)' }}
               >

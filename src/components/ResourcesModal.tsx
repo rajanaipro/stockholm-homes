@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ExternalLink, Home, ShieldCheck, X } from 'lucide-react';
 import { OFFICIAL_CITATIONS, RENTAL_SITES } from '../data/resources';
+import { useLanguage } from '../i18n/LanguageContext';
 
 export interface ResourcesModalProps {
   isOpen: boolean;
@@ -14,6 +15,11 @@ export function ResourcesModal({
   onClose,
   width = 380,
 }: ResourcesModalProps) {
+  const { lang, svContent, t } = useLanguage();
+  const rentalSites = lang === 'sv' && svContent ? svContent.rentalSites : RENTAL_SITES;
+  const officialCitations =
+    lang === 'sv' && svContent ? svContent.officialCitations : OFFICIAL_CITATIONS;
+
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -56,10 +62,10 @@ export function ResourcesModal({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 id="resources-panel-title" className="text-sm font-bold leading-snug">
-                  Stockholm Rental Sites &amp; Sources
+                  {t('resources.title')}
                 </h2>
                 <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  Browse listings beside the map, then paste any link into Shortlist.
+                  {t('resources.subtitle')}
                 </p>
               </div>
               <button
@@ -67,7 +73,7 @@ export function ResourcesModal({
                 onClick={onClose}
                 className="p-1.5 rounded-lg border cursor-pointer shrink-0"
                 style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
-                aria-label="Close resources"
+                aria-label={t('resources.close')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -81,10 +87,10 @@ export function ResourcesModal({
                 style={{ color: 'var(--accent)' }}
               >
                 <Home className="w-4 h-4" />
-                Major Stockholm Rental Platforms
+                {t('resources.rentalsHeading')}
               </h3>
               <div className="space-y-2">
-                {RENTAL_SITES.map((site) => (
+                {rentalSites.map((site) => (
                   <a
                     key={site.url}
                     href={site.url}
@@ -125,10 +131,10 @@ export function ResourcesModal({
                 style={{ color: 'var(--sl-green)' }}
               >
                 <ShieldCheck className="w-4 h-4" />
-                Official Transit, Safety &amp; Map Citations
+                {t('resources.sourcesHeading')}
               </h3>
               <div className="space-y-2">
-                {OFFICIAL_CITATIONS.map((cite) => (
+                {officialCitations.map((cite) => (
                   <a
                     key={cite.url}
                     href={cite.url}

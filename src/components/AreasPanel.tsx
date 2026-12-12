@@ -24,6 +24,9 @@ import {
   type FilteredNeighborhoodItem,
   type LineFilter,
 } from '../lib/areaFilters';
+import { useLanguage } from '../i18n/LanguageContext';
+import { getPoiCategoryShortLabel } from '../lib/overpass';
+import { computeCommuteWeatherDelay } from '../lib/weather';
 import { AdjacentCompass } from './AdjacentCompass';
 import { summarizeAreaPois } from '../lib/geo';
 import type {
@@ -31,6 +34,7 @@ import type {
   Neighborhood,
   OfficeLocation,
   PoiItem,
+  SafetyRefreshSnapshot,
 } from '../types';
 
 export interface AreasPanelProps {
@@ -44,6 +48,7 @@ export interface AreasPanelProps {
   highlightedNeighborhoodId?: string | null;
   filteredAreas?: FilteredNeighborhoodItem[];
   liveWeather?: LiveStockholmWeather | null;
+  safetySnapshot?: SafetyRefreshSnapshot | null;
   search?: string;
   selectedCorridors?: CorridorOption[];
   lineFilter?: LineFilter;
@@ -84,6 +89,7 @@ export function AreasPanel({
   highlightedNeighborhoodId,
   filteredAreas,
   liveWeather = null,
+  safetySnapshot = null,
   search = '',
   selectedCorridors = [],
   lineFilter = 'all',
@@ -92,6 +98,7 @@ export function AreasPanel({
   onSelectAllNeighborhoods,
   onClearSelectedNeighborhoods,
 }: AreasPanelProps) {
+  const { lang, localizeNeighborhood, t } = useLanguage();
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
   useEffect(() => {
@@ -132,11 +139,12 @@ export function AreasPanel({
         <div className="flex items-center justify-between gap-2 text-[11px]">
           <span className="font-semibold tabular-nums" style={{ color: 'var(--text-primary)' }}>
             {filtered.length < totalCount
-              ? `${filtered.length} / ${totalCount} areas`
-              : `${filtered.length} areas`}
+              ? t('areas.showingCountPair', { shown: filtered.length, total: totalCount })
+              : t('areas.allCount', { total: filtered.length })}
             {selectedNeighborhoodIds.length > 0 && (
               <span style={{ color: 'var(--accent)' }}>
-                {' '}· {selectedNeighborhoodIds.length} focused
+                {' '}
+                {t('areas.focusedCount', { focused: selectedNeighborhoodIds.length })}
               </span>
             )}
           </span>
@@ -149,7 +157,7 @@ export function AreasPanel({
                 className="font-semibold underline cursor-pointer disabled:opacity-40"
                 style={{ color: 'var(--accent)' }}
               >
-                Select all
+                {t('areas.selectAll')}
               </button>
             )}
             {selectedNeighborhoodIds.length > 0 && onClearSelectedNeighborhoods && (
@@ -159,7 +167,7 @@ export function AreasPanel({
                 className="font-semibold underline cursor-pointer"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                Clear
+                {t('areas.clear')}
               </button>
             )}
           </div>
@@ -177,7 +185,7 @@ export function AreasPanel({
                   backgroundColor: 'var(--accent-soft)',
                   color: 'var(--accent)',
                 }}
-                title={`Remove ${s.name} from focus`}
+                title={t('areas.removeFocusTitle', { name: s.name })}
               >
                 {s.name}
                 <X className="w-2.5 h-2.5" />
@@ -185,7 +193,7 @@ export function AreasPanel({
             ))}
             {selectedSuburbs.length > 4 && (
               <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>
-                +{selectedSuburbs.length - 4} more
+                {t('areas.moreCount', { count: selectedSuburbs.length - 4 })}
               </span>
             )}
           </div>
@@ -203,17 +211,29 @@ export function AreasPanel({
               color: 'var(--text-muted)',
             }}
           >
-            No suburbs match the current filters in the top bar.
+            {t('areas.emptyDesc')}
           </div>
         )}
-        {filtered.map(({ hood, commute, directCentralen }) => {
+        {filtered.map(({ hood: rawHood, commute, directCentralen }) => {
+          const hood = localizeNeighborhood(rawHood);
           const safetyStyle = safetyBadgeStyle(hood.safetyTier);
           const weatherStyle = weatherTierStyle(hood.weatherCommute.tier);
           const isSelected = selectedNeighborhoodIds.includes(hood.id);
           const isHighlighted = highlightedNeighborhoodId === hood.id;
           const areaPoiSummary = summarizeAreaPois(hood, pois);
           const neighbors = getNeighboringSuburbs(hood);
-          const weatherExtra = liveWeather?.extraWalkMinutes ?? 0;
+          const displayTotalMinutes = office.isDefault
+            ? directCentralen.totalMinutes
+            : commute.totalMinutes;
+          const displayWithinLimit = displayTotalMinutes <= maxCommuteMinutes;
+          const displayLegs = office.isDefault
+            ? directCentralen.legs
+            : (commute.legs ?? directCentralen.legs);
+          const weatherDelay = computeCommuteWeatherDelay(
+            displayLegs,
+            liveWeather,
+            rawHood.weatherCommute.stationShelter
+          );
 
           return (
             <motion.article
@@ -255,16 +275,16 @@ export function AreasPanel({
                   <span
                     className="inline-block rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums"
                     style={{
-                      backgroundColor: commute.withinLimit
+                      backgroundColor: displayWithinLimit
                         ? 'rgba(23, 157, 77, 0.14)'
                         : 'var(--warning-soft)',
-                      color: commute.withinLimit ? 'var(--sl-green)' : 'var(--warning)',
+                      color: displayWithinLimit ? 'var(--sl-green)' : 'var(--warning)',
                     }}
                   >
-                    ~{commute.totalMinutes} min
+                    ~{displayTotalMinutes} min
                   </span>
                   <div className="text-[9.5px] leading-tight mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    to/from {office.isDefault ? 'T-Centralen' : office.name}
+                    {t('areas.toFromHub', { hub: office.isDefault ? 'T-Centralen' : office.name })}
                   </div>
                 </div>
               </div>
@@ -277,10 +297,20 @@ export function AreasPanel({
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--text-primary)' }}>
                     <Train className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
-                    Closest direct to T-Centralen: {directCentralen.station.name} (
-                    {directCentralen.station.lines
-                      .map((l) => (l === 'red' ? 'Red' : l === 'blue' ? 'Blue' : 'Green'))
-                      .join('/')})
+                    {t('areas.closestCentralen', {
+                      station: directCentralen.station.name,
+                      lines: directCentralen.station.lines
+                        .map((l) =>
+                          l === 'red'
+                            ? t('areas.line.red')
+                            : l === 'blue'
+                              ? t('areas.line.blue')
+                              : l === 'commuter'
+                                ? t('areas.line.commuter')
+                                : t('areas.line.green')
+                        )
+                        .join('/'),
+                    })}
                   </span>
                 </div>
                 <div>
@@ -293,14 +323,66 @@ export function AreasPanel({
                   </span>
                 </div>
                 <div>
-                  To T-Centralen: <strong>{directCentralen.walkMinutes}m walk</strong> +{' '}
-                  <strong>{directCentralen.trainMinutes}m train</strong> ={' '}
-                  <strong>{directCentralen.totalMinutes} min</strong>
-                  {weatherExtra > 0 && (
-                    <span className="ml-1 font-semibold" style={{ color: 'var(--warning)' }}>
-                      (+{weatherExtra}m in today&apos;s weather)
-                    </span>
-                  )}
+                  {t('areas.toCentralenBreakdown')}{' '}
+                  {displayLegs.map((leg, idx) => {
+                    const stopsLabel =
+                      leg.stops === 1
+                        ? t('areas.stopSingle')
+                        : t('areas.stopsCount', { count: leg.stops ?? 0 });
+                    const modeLabel = leg.mode
+                      ? t(`areas.mode.${leg.mode}`)
+                      : '';
+                    const label =
+                      leg.kind === 'walk'
+                        ? t('areas.legWalk', { min: leg.minutes, to: leg.toLabel })
+                        : leg.kind === 'transfer'
+                          ? t('areas.legTransfer', {
+                              min: leg.minutes,
+                              mode: modeLabel,
+                              at: leg.fromLabel,
+                            })
+                          : t('areas.legRide', {
+                              min: leg.minutes,
+                              mode: modeLabel,
+                              to: leg.toLabel,
+                              stops: stopsLabel,
+                            });
+                    return (
+                      <span key={`${leg.kind}-${leg.fromLabel}-${leg.toLabel}-${idx}`}>
+                        {idx > 0 && ' + '}
+                        {leg.kind === 'transfer' ? (
+                          <span>{label}</span>
+                        ) : (
+                          <strong>{label}</strong>
+                        )}
+                      </span>
+                    );
+                  })}
+                  {' = '}
+                  <strong>{displayTotalMinutes} min</strong>
+                  {weatherDelay.totalExtra > 0 && (() => {
+                    const parts: string[] = [
+                      t('areas.weatherWalkPart', { min: weatherDelay.walkExtra }),
+                    ];
+                    if (weatherDelay.transitExtra > 0 && weatherDelay.affectedMode) {
+                      parts.push(
+                        t('areas.weatherTransitPart', {
+                          min: weatherDelay.transitExtra,
+                          mode: t(`areas.mode.${weatherDelay.affectedMode}`),
+                        })
+                      );
+                    }
+                    if (weatherDelay.transferExtra > 0) {
+                      parts.push(
+                        t('areas.weatherTransferPart', { min: weatherDelay.transferExtra })
+                      );
+                    }
+                    return (
+                      <span className="ml-1 font-semibold" style={{ color: 'var(--warning)' }}>
+                        {t('areas.weatherInToday', { parts: parts.join(', ') })}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <div className="leading-snug" style={{ color: 'var(--text-muted)' }}>
                   {hood.weatherCommute.tip}
@@ -310,18 +392,18 @@ export function AreasPanel({
               {/* 3. Lifestyle Block: Vibe, Dining & Entertainment, Culture, Shopping */}
               <div className="space-y-1 text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 <p>
-                  <strong style={{ color: 'var(--text-primary)' }}>Vibe:</strong> {hood.vibe}
+                  <strong style={{ color: 'var(--text-primary)' }}>{t('areas.vibe')}:</strong> {hood.vibe}
                 </p>
                 <p>
-                  <strong style={{ color: 'var(--text-primary)' }}>Dining &amp; Entertainment:</strong>{' '}
+                  <strong style={{ color: 'var(--text-primary)' }}>{t('areas.dining')}:</strong>{' '}
                   {hood.entertainmentAndDining}
                 </p>
                 <p>
-                  <strong style={{ color: 'var(--text-primary)' }}>Culture:</strong>{' '}
+                  <strong style={{ color: 'var(--text-primary)' }}>{t('areas.culture')}:</strong>{' '}
                   {hood.cultureAndHistory}
                 </p>
                 <p>
-                  <strong style={{ color: 'var(--text-primary)' }}>Shopping:</strong> {hood.shopping}
+                  <strong style={{ color: 'var(--text-primary)' }}>{t('areas.shopping')}:</strong> {hood.shopping}
                 </p>
               </div>
 
@@ -329,7 +411,7 @@ export function AreasPanel({
               {neighbors.length > 0 && (
                 <div className="space-y-1" onClick={(e) => e.stopPropagation()}>
                   <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                    Adjacent suburbs
+                    {t('areas.adjacentSuburbs')}
                   </div>
                   <AdjacentCompass
                     currentHood={hood}
@@ -341,22 +423,47 @@ export function AreasPanel({
               )}
 
               {/* 4. Safety Badge + Rationale */}
-              <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                <span
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold mr-1.5 align-middle"
-                  style={{ backgroundColor: safetyStyle.bg, color: safetyStyle.color }}
-                >
-                  <ShieldCheck className="w-3 h-3" />
-                  {hood.safetyLabel}
-                </span>
-                {hood.safetyNote}
-              </p>
+              <div className="space-y-1">
+                <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold mr-1.5 align-middle"
+                    style={{ backgroundColor: safetyStyle.bg, color: safetyStyle.color }}
+                  >
+                    <ShieldCheck className="w-3 h-3" />
+                    {hood.safetyLabel}
+                  </span>
+                  {hood.safetyNote}
+                </p>
+                {safetySnapshot && (() => {
+                  const muniKey = hood.municipality.toLowerCase();
+                  const muniStat = safetySnapshot.municipalityStats[muniKey];
+                  const recent = safetySnapshot.recentIncidentsBySuburb[hood.id];
+                  if (!muniStat?.crimesPer100k && !recent?.count) return null;
+                  return (
+                    <div className="flex flex-wrap gap-2 text-[10px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                      {muniStat?.crimesPer100k !== undefined && (
+                        <span>
+                          {t('areas.safetyLiveStats', {
+                            year: muniStat.year ?? '',
+                            crimes: Math.round(muniStat.crimesPer100k).toLocaleString(),
+                          })}
+                        </span>
+                      )}
+                      {recent && recent.count > 0 && (
+                        <span>
+                          {t('areas.safetyPolisenRecent', { count: recent.count })}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
 
               {/* 4. Local POIs in this area */}
               {areaPoiSummary.length > 0 && (
                 <div className="space-y-1">
                   <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                    Local POIs in this area
+                    {t('areas.localPois')}
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {areaPoiSummary.map((item) => (
@@ -368,7 +475,7 @@ export function AreasPanel({
                           color: item.color,
                         }}
                       >
-                        {item.label} ({item.count})
+                        {getPoiCategoryShortLabel(item.category, lang)} ({item.count})
                       </span>
                     ))}
                   </div>
@@ -383,10 +490,10 @@ export function AreasPanel({
               >
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-                    Rentals:
+                    {t('areas.rentals')}:
                   </span>
                   <a
-                    href={buildQasaAreaUrl(hood.searchAreaQuery, minRentSek, maxRentSek)}
+                    href={buildQasaAreaUrl(hood.searchAreaQuery, minRentSek, maxRentSek, lang)}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 font-semibold underline"
@@ -406,7 +513,7 @@ export function AreasPanel({
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-                    Social:
+                    {t('areas.social')}:
                   </span>
                   <a
                     href={buildInstagramAreaUrl(hood.searchAreaQuery)}
@@ -429,7 +536,7 @@ export function AreasPanel({
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-                    Sources:
+                    {t('areas.sources')}:
                   </span>
                   {hood.citations
                     .filter((c) => !c.url.includes('qasa.se'))

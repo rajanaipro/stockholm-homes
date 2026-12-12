@@ -1,5 +1,5 @@
 import { haversineKm } from './commute';
-import type { PoiCategory, PoiItem } from '../types';
+import type { Language, PoiCategory, PoiItem } from '../types';
 
 const WIKIPEDIA_GRID_CENTERS: Array<{ lat: number; lng: number }> = [
   { lat: 59.332, lng: 18.065 }, // Central & Inner City
@@ -53,15 +53,20 @@ interface WikipediaGeoEntry {
 export async function fetchWikipediaStockholmPois(
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
-  politeDelayMs = 0
+  politeDelayMs = 0,
+  lang: Language = 'en'
 ): Promise<PoiItem[]> {
   const byPageId = new Map<number, PoiItem>();
+  const wikiHost = lang === 'sv' ? 'sv.wikipedia.org' : 'en.wikipedia.org';
+  const idPrefix = lang === 'sv' ? 'wiki-sv-' : 'wiki-';
+  const defaultHighlight =
+    lang === 'sv' ? 'Wikipedia — Stockholms sevärdhet' : 'Wikipedia Stockholm landmark';
 
   for (let i = 0; i < WIKIPEDIA_GRID_CENTERS.length; i++) {
     if (signal?.aborted) break;
     const center = WIKIPEDIA_GRID_CENTERS[i];
     const url =
-      `https://en.wikipedia.org/w/api.php?action=query&list=geosearch` +
+      `https://${wikiHost}/w/api.php?action=query&list=geosearch` +
       `&gscoord=${center.lat}%7C${center.lng}&gsradius=10000&gslimit=250` +
       `&format=json&origin=*&maxlag=5`;
 
@@ -84,13 +89,13 @@ export async function fetchWikipediaStockholmPois(
           if (!byPageId.has(entry.pageid)) {
             const category = classifyWikipediaTitle(entry.title);
             byPageId.set(entry.pageid, {
-              id: `wiki-${entry.pageid}`,
+              id: `${idPrefix}${entry.pageid}`,
               name: entry.title,
               category,
               lat: entry.lat,
               lng: entry.lon,
-              website: `https://en.wikipedia.org/?curid=${entry.pageid}`,
-              highlights: 'Wikipedia Stockholm landmark',
+              website: `https://${wikiHost}/?curid=${entry.pageid}`,
+              highlights: defaultHighlight,
               source: 'wikipedia',
             });
           }

@@ -16,9 +16,13 @@ import { AreasPanel } from '../AreasPanel';
 import { SuburbFilterBar } from '../SuburbFilterBar';
 import type { Neighborhood, PoiCategory } from '../../types';
 
-vi.mock('../../lib/weather', () => ({
-  fetchStockholmWeather: vi.fn().mockResolvedValue(null),
-}));
+vi.mock('../../lib/weather', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/weather')>();
+  return {
+    ...actual,
+    fetchStockholmWeather: vi.fn().mockResolvedValue(null),
+  };
+});
 
 function TestHarness() {
   const [search, setSearch] = useState('');
@@ -135,7 +139,7 @@ describe('SuburbFilterBar + AreasPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filter by time to T-Centralen' }));
     fireEvent.click(screen.getByLabelText('≤10m'));
     fireEvent.click(screen.getByLabelText('11–15m'));
-    expect(screen.getByRole('heading', { name: 'Stadshagen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kungsholmen' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Vasastan' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Akalla' })).not.toBeInTheDocument();
     expect(screen.getByText(new RegExp(`/ ${NEIGHBORHOODS.length} areas`))).toBeInTheDocument();

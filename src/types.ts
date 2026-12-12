@@ -1,10 +1,44 @@
 export const DEFAULT_MAX_COMMUTE_MINUTES = 60;
+export const ASSUMED_HOME_TO_TRANSIT_MINUTES = 10;
 export const WINTER_WALK_WARNING_MINUTES = 10;
 export const WALK_SPEED_KMH = 4.5;
 export const WALK_DETOUR_FACTOR = 1.25;
-export const TRANSFER_PENALTY_MINUTES = 3;
+export const TRANSFER_PENALTY_MINUTES = 5;
+export const COMMUTER_TRANSFER_PENALTY_MINUTES = 7;
 
 export type ThemeMode = 'light' | 'dark';
+export type Language = 'en' | 'sv';
+
+export interface NeighborhoodSvPatch {
+  safetyLabel: string;
+  safetyNote: string;
+  weatherCommute: {
+    stationShelter: 'Underjordisk' | 'Utomhus' | 'Blandad';
+    label: string;
+    tip: string;
+  };
+  vibe: string;
+  entertainmentAndDining: string;
+  cultureAndHistory: string;
+  shopping: string;
+  rentRangeSek: string;
+}
+
+export interface StationDetailSvPatch {
+  accessibility: string;
+  amenities: string[];
+  transfers: string[];
+  artOrHighlight: string;
+  entrances?: string[];
+}
+
+export interface SvContentPack {
+  neighborhoods: Record<string, NeighborhoodSvPatch>;
+  neighborhoodExtras: Record<string, NeighborhoodExtra>;
+  stationDetails: Record<string, StationDetailSvPatch>;
+  rentalSites: ResourceLink[];
+  officialCitations: ResourceLink[];
+}
 
 export interface LatLng {
   lat: number;
@@ -17,7 +51,7 @@ export interface OfficeLocation extends LatLng {
   isDefault?: boolean;
 }
 
-export type MetroLineColor = 'red' | 'green' | 'blue';
+export type MetroLineColor = 'red' | 'green' | 'blue' | 'commuter';
 
 export interface MetroStation extends LatLng {
   id: string;
@@ -34,6 +68,25 @@ export interface MetroEdge {
   minutes: number;
 }
 
+export type TransitModeId =
+  | 'red_metro'
+  | 'green_metro'
+  | 'blue_metro'
+  | 'pendeltag'
+  | 'roslagsbanan'
+  | 'tram'
+  | 'bus';
+
+export interface CommuteLeg {
+  kind: 'walk' | 'ride' | 'transfer';
+  minutes: number;
+  fromLabel: string;
+  toLabel: string;
+  line?: MetroLineColor;
+  mode?: TransitModeId;
+  stops?: number;
+}
+
 export interface CommuteResult {
   totalMinutes: number;
   walkToStationMinutes: number;
@@ -47,6 +100,10 @@ export interface CommuteResult {
   destStation: MetroStation | null;
   transferStation: MetroStation | null;
   usedLines: MetroLineColor[];
+  stopsCount?: number;
+  transfersCount?: number;
+  transferStations?: MetroStation[];
+  legs?: CommuteLeg[];
 }
 
 export interface CatchZone {
@@ -114,6 +171,7 @@ export interface Neighborhood {
     | 'Green West'
     | 'Green South'
     | 'Blue Line'
+    | 'Commuter Rail'
     | 'Greater Stockholm';
   center: LatLng;
   /** GeoJSON-like polygon ring of [lat, lng] pairs for Leaflet and point-in-polygon */
@@ -256,4 +314,26 @@ export interface ResourceLink {
   category: 'rental' | 'citation';
   tag: string;
   description: string;
+}
+
+export interface MunicipalitySafetyStat {
+  municipalityCode: string;
+  municipalityName: string;
+  year?: number;
+  crimesPer100k?: number;
+  safeOutdoorsPct?: number;
+}
+
+export interface SuburbRecentIncidents {
+  count: number;
+  latestType?: string;
+  latestDate?: string;
+}
+
+export interface SafetyRefreshSnapshot {
+  fetchedAt: string;
+  polisenEventsCount: number;
+  recentIncidentsBySuburb: Record<string, SuburbRecentIncidents>;
+  municipalityStats: Record<string, MunicipalitySafetyStat>;
+  sourcesUsed: string[];
 }

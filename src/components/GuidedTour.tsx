@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Compass, X } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { TranslationKey } from '../i18n/translations';
 
 export interface TourStep {
   title: string;
   body: string;
+  titleKey: TranslationKey;
+  bodyKey: TranslationKey;
   target: string;
   tab?: 'layers' | 'areas' | 'shortlist';
   openAssistant?: boolean;
@@ -14,48 +18,64 @@ export const TOUR_STEPS: TourStep[] = [
   {
     title: 'Top Multi-Select Filter Bar',
     body: 'Search suburbs or stations, pick multiple Transit Corridors (including Greater Stockholm), filter by To T-Centralen time up to 60 min, and require specific POIs or Amenities by category. Rent sets the range for rental site links only.',
+    titleKey: 'tour.step2.title',
+    bodyKey: 'tour.step2.body',
     target: 'filter-bar',
     tab: 'areas',
   },
   {
     title: 'Live Stockholm Weather Pill',
     body: 'Click this pill to expand Open-Meteo stats: temperature, wind gusts, sunrise–sunset daylight hours, snow depth, visibility, and a 12-hour outlook that feeds winter walk advisories.',
+    titleKey: 'tour.step1.title',
+    bodyKey: 'tour.step1.body',
     target: 'weather-pill',
     tab: 'layers',
   },
   {
     title: 'Commute Target (Up to 60 Min)',
     body: 'Slide from 15 to 60 minutes anchored at T-Centralen, or click Move to pick any Stockholm workplace on the map. Station catch zones and suburb commute badges update live.',
+    titleKey: 'tour.step3.title',
+    bodyKey: 'tour.step3.body',
     target: 'commute-controls',
     tab: 'layers',
   },
   {
     title: 'Interactive Map & 22 POI Layers',
     body: 'Toggle Red, Green & Blue metro stations, Suburb Zones, and 22 Daily Essentials & Lifestyle layers — including ICA, Hemköp, Coop, Gyms, Parks, Airports, and Ferries.',
+    titleKey: 'tour.step5.title',
+    bodyKey: 'tour.step5.body',
     target: 'poi-layers',
     tab: 'layers',
   },
   {
     title: '70 Suburbs, Compass & Social Links',
     body: 'Browse 70 Stockholm & Greater Stockholm suburbs with winter commute tips, clickable Adjacent Suburbs Compass, Qasa & Samtrygg rental links, and Instagram & YouTube area links.',
+    titleKey: 'tour.step4.title',
+    bodyKey: 'tour.step4.body',
     target: 'areas-panel',
     tab: 'areas',
   },
   {
     title: 'Ask AI & 60-Day Local Cache',
     body: 'Ask about any suburb, district, station exit, or POI hours — Instant Lookup syncs the map and Area card via clickable Map & Card badges, compares up to 10 suburbs, and includes an expandable Local AI & 60-day cache (OSM, Wikipedia & SL).',
+    titleKey: 'tour.step7.title',
+    bodyKey: 'tour.step7.body',
     target: 'assistant-panel',
     openAssistant: true,
   },
   {
     title: 'Shortlist, Compare & Share',
     body: 'Save listing URLs from Qasa, Blocket Bostad, or Samtrygg in the Shortlist tab. Compare 2–4 homes side by side or share your shortlist with a link.',
+    titleKey: 'tour.step6.title',
+    bodyKey: 'tour.step6.body',
     target: 'shortlist-panel',
     tab: 'shortlist',
   },
   {
     title: 'Rental Sites & Official Sources',
     body: 'Open Rental Sites & Sources anytime for direct links to Swedish rental portals plus SL, City of Stockholm, Swedish Police, OpenStreetMap, Wikipedia, and Open-Meteo.',
+    titleKey: 'tour.step8.title',
+    bodyKey: 'tour.step8.body',
     target: 'resources-btn',
   },
 ];
@@ -152,6 +172,7 @@ export function GuidedTour({
   onSelectTab,
   onSetAssistantOpen,
 }: GuidedTourProps) {
+  const { t } = useLanguage();
   const step = TOUR_STEPS[stepIndex] ?? TOUR_STEPS[0];
   const isLast = stepIndex === TOUR_STEPS.length - 1;
   const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
@@ -322,12 +343,12 @@ export function GuidedTour({
                 style={{ color: 'var(--accent)' }}
               >
                 <Compass className="w-3.5 h-3.5" />
-                Step {stepIndex + 1} of {TOUR_STEPS.length}
+                {t('tour.stepOf', { current: stepIndex + 1, total: TOUR_STEPS.length })}
               </span>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close guided tour"
+                aria-label={t('tour.close')}
                 className="p-1 rounded-lg cursor-pointer"
                 style={{ color: 'var(--text-muted)' }}
               >
@@ -337,10 +358,10 @@ export function GuidedTour({
 
             <div className="space-y-1">
               <h2 id="guided-tour-title" className="text-sm font-bold leading-snug">
-                {step.title}
+                {t(step.titleKey)}
               </h2>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                {step.body}
+                {t(step.bodyKey)}
               </p>
             </div>
 
@@ -368,7 +389,7 @@ export function GuidedTour({
                 className="text-xs font-medium underline cursor-pointer"
                 style={{ color: 'var(--text-muted)' }}
               >
-                Skip
+                {t('tour.skip')}
               </button>
 
               <div className="flex items-center gap-2">
@@ -384,7 +405,7 @@ export function GuidedTour({
                     }}
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    Back
+                    {t('tour.back')}
                   </button>
                 )}
                 <button
@@ -393,7 +414,7 @@ export function GuidedTour({
                   className="inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-semibold text-white cursor-pointer"
                   style={{ backgroundColor: 'var(--accent)' }}
                 >
-                  {isLast ? 'Finish' : 'Next'}
+                  {isLast ? t('tour.finish') : t('tour.next')}
                   {!isLast && <ArrowRight className="w-3.5 h-3.5" />}
                 </button>
               </div>

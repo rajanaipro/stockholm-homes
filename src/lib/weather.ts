@@ -1,5 +1,11 @@
 import { fetchWeatherApi } from 'openmeteo';
-import type { LiveStockholmWeather, LiveWeatherHourPoint } from '../types';
+import type {
+  CommuteLeg,
+  Language,
+  LiveStockholmWeather,
+  LiveWeatherHourPoint,
+  TransitModeId,
+} from '../types';
 import { loadCachedWeather, saveCachedWeather } from './dataCache';
 
 export const STOCKHOLM_WEATHER_URL = 'https://api.open-meteo.com/v1/forecast';
@@ -46,7 +52,19 @@ function formatUtcClock(epochSecWithOffset: number): string {
   return `${hh}:${mm}`;
 }
 
-export function describeWeatherCode(code: number): string {
+export function describeWeatherCode(code: number, lang: Language = 'en'): string {
+  if (lang === 'sv') {
+    if (code === 0) return 'Klart';
+    if (code <= 3) return 'Halvklart';
+    if (code === 45 || code === 48) return 'Dimma';
+    if (code >= 51 && code <= 57) return 'Duggregn';
+    if (code >= 61 && code <= 67) return 'Regn';
+    if (code >= 71 && code <= 77) return 'Snöfall';
+    if (code >= 80 && code <= 82) return 'Regnskurar';
+    if (code >= 85 && code <= 86) return 'Snöbyar';
+    if (code >= 95) return 'Åskväder';
+    return 'Molnigt';
+  }
   if (code === 0) return 'Clear sky';
   if (code <= 3) return 'Partly cloudy';
   if (code === 45 || code === 48) return 'Foggy';
@@ -63,7 +81,8 @@ export function computeWeatherAdvisory(
   tempC: number,
   windKmh: number,
   precipMm: number,
-  weatherCode: number
+  weatherCode: number,
+  lang: Language = 'en'
 ): { advisory: string; extraWalkMinutes: number; severity: 'mild' | 'caution' | 'harsh' } {
   const isSnow = (weatherCode >= 71 && weatherCode <= 77) || weatherCode === 85 || weatherCode === 86;
   const isRain = (weatherCode >= 51 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82) || precipMm >= 0.4;
@@ -72,42 +91,63 @@ export function computeWeatherAdvisory(
 
   if (isSnow || (isFreezing && isRain)) {
     return {
-      advisory: 'Snow or icy sidewalks — underground stations feel much warmer; add ~3 min to outdoor walks.',
-      extraWalkMinutes: 3,
+      advisory:
+        lang === 'sv'
+          ? 'Snö eller halka — underjordiska stationer känns varmare; lägg till ~6 min på gångväg.'
+          : 'Snow or icy sidewalks — underground stations feel much warmer; add ~6 min to outdoor walks.',
+      extraWalkMinutes: 6,
       severity: 'harsh',
     };
   }
   if (isFreezing && isWindy) {
     return {
-      advisory: 'Freezing windchill — expect brisk gusts on bridges and open-air platforms; add ~2 min.',
-      extraWalkMinutes: 2,
+      advisory:
+        lang === 'sv'
+          ? 'Kylig vind — räkna med friska byar på broar och uteperronger; lägg till ~4 min.'
+          : 'Freezing windchill — expect brisk gusts on bridges and open-air platforms; add ~4 min.',
+      extraWalkMinutes: 4,
       severity: 'harsh',
     };
   }
   if (isFreezing) {
     return {
-      advisory: 'Below freezing — watch for slick patches on hills and stairs; add ~1–2 min.',
-      extraWalkMinutes: 1,
+      advisory:
+        lang === 'sv'
+          ? 'Minusgrader — se upp för halka i backar och trappor; lägg till ~2 min.'
+          : 'Below freezing — watch for slick patches on hills and stairs; add ~2 min.',
+      extraWalkMinutes: 2,
       severity: 'caution',
     };
   }
   if (isRain && isWindy) {
     return {
-      advisory: 'Windy rain — sheltered underground stations beat open platforms today; add ~2 min.',
-      extraWalkMinutes: 2,
+      advisory:
+        lang === 'sv'
+          ? 'Blåsigt regn — underjordiska stationer slår uteperronger idag; lägg till ~4 min.'
+          : 'Windy rain — sheltered underground stations beat open platforms today; add ~4 min.',
+      extraWalkMinutes: 4,
       severity: 'caution',
     };
   }
   if (isRain || isWindy) {
     return {
-      advisory: isRain ? 'Wet sidewalks — bring waterproof layers; add ~1 min.' : 'Breezy along waterfronts and bridges.',
-      extraWalkMinutes: isRain ? 1 : 0,
+      advisory: isRain
+        ? lang === 'sv'
+          ? 'Blöta trottoarer — ta regnskydd; lägg till ~2 min.'
+          : 'Wet sidewalks — bring waterproof layers; add ~2 min.'
+        : lang === 'sv'
+          ? 'Blåsigt längs kajer och broar.'
+          : 'Breezy along waterfronts and bridges.',
+      extraWalkMinutes: isRain ? 2 : 0,
       severity: 'caution',
     };
   }
 
   return {
-    advisory: 'Comfortable walking weather across Stockholm today.',
+    advisory:
+      lang === 'sv'
+        ? 'Behagligt gångväder i Stockholm idag.'
+        : 'Comfortable walking weather across Stockholm today.',
     extraWalkMinutes: 0,
     severity: 'mild',
   };
@@ -286,4 +326,86 @@ export async function fetchStockholmWeather(
   } catch {
     return await loadCachedWeather();
   }
+}
+
+export interface CommuteWeatherDelay {
+  walkExtra: number;
+  transitExtra: number;
+  transferExtra: number;
+  totalExtra: number;
+  affectedMode?: TransitModeId;
+}
+
+const MODE_WEATHER_DELAYS: Record<'severe' | 'moderate' | 'light', Record<TransitModeId, number>> = {
+  severe: {
+    bus: 10,
+    pendeltag: 8,
+    roslagsbanan: 6,
+    tram: 6,
+    red_metro: 3,
+    green_metro: 3,
+    blue_metro: 3,
+  },
+  moderate: {
+    bus: 5,
+    pendeltag: 4,
+    roslagsbanan: 3,
+    tram: 3,
+    red_metro: 2,
+    green_metro: 2,
+    blue_metro: 2,
+  },
+  light: {
+    bus: 2,
+    pendeltag: 2,
+    roslagsbanan: 1,
+    tram: 1,
+    red_metro: 0,
+    green_metro: 0,
+    blue_metro: 0,
+  },
+};
+
+export function computeCommuteWeatherDelay(
+  legs: CommuteLeg[],
+  weather: LiveStockholmWeather | null,
+  stationShelter?: 'Underground' | 'Open-Air' | 'Mixed'
+): CommuteWeatherDelay {
+  if (!weather || weather.extraWalkMinutes <= 0) {
+    return { walkExtra: 0, transitExtra: 0, transferExtra: 0, totalExtra: 0 };
+  }
+
+  const tier: 'severe' | 'moderate' | 'light' =
+    weather.extraWalkMinutes >= 6
+      ? 'severe'
+      : weather.extraWalkMinutes >= 4
+        ? 'moderate'
+        : 'light';
+
+  const walkExtra = weather.extraWalkMinutes;
+  const perTransferWait = tier === 'severe' ? 3 : tier === 'moderate' ? 2 : 1;
+  const transferCount = legs.filter((l) => l.kind === 'transfer').length;
+  const transferExtra = transferCount * perTransferWait;
+
+  let transitExtra = 0;
+  let affectedMode: TransitModeId | undefined;
+  for (const leg of legs) {
+    if (leg.kind !== 'ride' || !leg.mode) continue;
+    const isMetro =
+      leg.mode === 'red_metro' || leg.mode === 'green_metro' || leg.mode === 'blue_metro';
+    const delay =
+      isMetro && stationShelter === 'Underground' ? 0 : MODE_WEATHER_DELAYS[tier][leg.mode];
+    if (delay > transitExtra) {
+      transitExtra = delay;
+      affectedMode = leg.mode;
+    }
+  }
+
+  return {
+    walkExtra,
+    transitExtra,
+    transferExtra,
+    totalExtra: walkExtra + transitExtra + transferExtra,
+    affectedMode,
+  };
 }

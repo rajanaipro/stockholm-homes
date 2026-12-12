@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { clearAllDataCache } from '../dataCache';
 import {
+  computeCommuteWeatherDelay,
   computeWeatherAdvisory,
   describeWeatherCode,
   fetchStockholmWeather,
 } from '../weather';
+import type { LiveStockholmWeather } from '../../types';
 
 describe('Stockholm live weather helper', () => {
   it('maps WMO weather codes to plain-English labels', () => {
@@ -17,8 +19,14 @@ describe('Stockholm live weather helper', () => {
   it('flags snowy or freezing windy weather with extra outdoor walk minutes', () => {
     const snowy = computeWeatherAdvisory(-3, 22, 1.4, 73);
     expect(snowy.severity).toBe('harsh');
-    expect(snowy.extraWalkMinutes).toBeGreaterThanOrEqual(2);
+    expect(snowy.extraWalkMinutes).toBe(6);
     expect(snowy.advisory).toMatch(/snow|icy/i);
+
+    const freezingWindy = computeWeatherAdvisory(-2, 24, 0, 2);
+    expect(freezingWindy.extraWalkMinutes).toBe(4);
+
+    const rainy = computeWeatherAdvisory(8, 10, 1.0, 61);
+    expect(rainy.extraWalkMinutes).toBe(2);
 
     const mild = computeWeatherAdvisory(14, 8, 0, 1);
     expect(mild.severity).toBe('mild');
@@ -107,5 +115,76 @@ describe('Stockholm live weather helper', () => {
     );
     expect(cached?.temperatureC).toBe(-1);
     expect(cached?.nextHours).toHaveLength(4);
+  });
+
+  it('computeCommuteWeatherDelay scales walk, transit mode, and interchange wait dynamically', () => {
+    const snowWeather: LiveStockholmWeather = {
+      temperatureC: -3,
+      feelsLikeC: -8,
+      windKmh: 24,
+      precipitationMm: 1.5,
+      weatherCode: 73,
+      conditionLabel: 'Snowfall',
+      advisory: 'Snow',
+      extraWalkMinutes: 6,
+      severity: 'harsh',
+    };
+
+    const metroUnderground = computeCommuteWeatherDelay(
+      [
+        { kind: 'walk', minutes: 10, fromLabel: 'Home', toLabel: 'Odenplan' },
+        { kind: 'ride', minutes: 3, fromLabel: 'Odenplan', toLabel: 'T-Centralen', mode: 'green_metro', stops: 2 },
+      ],
+      snowWeather,
+      'Underground'
+    );
+    expect(metroUnderground).toEqual({
+      walkExtra: 6,
+      transitExtra: 0,
+      transferExtra: 0,
+      totalExtra: 6,
+      affectedMode: undefined,
+    });
+
+    const pendel = computeCommuteWeatherDelay(
+      [
+        { kind: 'walk', minutes: 10, fromLabel: 'Home', toLabel: 'Älvsjö' },
+        { kind: 'ride', minutes: 9, fromLabel: 'Älvsjö', toLabel: 'T-Centralen', mode: 'pendeltag', stops: 3 },
+      ],
+      snowWeather,
+      'Mixed'
+    );
+    expect(pendel).toEqual({
+      walkExtra: 6,
+      transitExtra: 8,
+      transferExtra: 0,
+      totalExtra: 14,
+      affectedMode: 'pendeltag',
+    });
+
+    const busAndMetro = computeCommuteWeatherDelay(
+      [
+        { kind: 'walk', minutes: 10, fromLabel: 'Home', toLabel: 'Nacka Centrum' },
+        { kind: 'ride', minutes: 12, fromLabel: 'Nacka Centrum', toLabel: 'Slussen', mode: 'bus', stops: 1 },
+        { kind: 'transfer', minutes: 5, fromLabel: 'Slussen', toLabel: 'Slussen', mode: 'red_metro' },
+        { kind: 'ride', minutes: 3, fromLabel: 'Slussen', toLabel: 'T-Centralen', mode: 'red_metro', stops: 2 },
+      ],
+      snowWeather,
+      'Mixed'
+    );
+    expect(busAndMetro).toEqual({
+      walkExtra: 6,
+      transitExtra: 10,
+      transferExtra: 3,
+      totalExtra: 19,
+      affectedMode: 'bus',
+    });
+
+    const mildDelay = computeCommuteWeatherDelay(
+      [{ kind: 'walk', minutes: 10, fromLabel: 'Home', toLabel: 'Odenplan' }],
+      { ...snowWeather, extraWalkMinutes: 0, severity: 'mild' },
+      'Underground'
+    );
+    expect(mildDelay.totalExtra).toBe(0);
   });
 });

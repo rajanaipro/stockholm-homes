@@ -73,11 +73,31 @@ describe('commute engine', () => {
     expect(url).toContain('travelmode=transit');
   });
 
-  it('computes Blue Line commute from Sundbybergs centrum to T-Centralen', () => {
-    const path = findShortestMetroPath('sundbybergs-centrum', 't-centralen');
-    expect(path).not.toBeNull();
-    expect(path?.usedLines).toContain('blue');
-    expect(path?.minutes).toBeGreaterThanOrEqual(10);
-    expect(path?.minutes).toBeLessThanOrEqual(16);
+  it('computes Pendeltåg and Blue Line commutes to T-Centralen with hops and dynamic legs', () => {
+    const pendelPath = findShortestMetroPath('sundbybergs-centrum', 't-centralen');
+    expect(pendelPath).not.toBeNull();
+    expect(pendelPath?.usedLines).toContain('commuter');
+    expect(pendelPath?.minutes).toBe(8);
+    expect(pendelPath?.stopsCount).toBe(2);
+    expect(pendelPath?.transfersCount).toBe(0);
+    expect(pendelPath?.legs).toHaveLength(1);
+    expect(pendelPath?.legs[0].kind).toBe('ride');
+    expect(pendelPath?.legs.reduce((s, l) => s + l.minutes, 0)).toBe(pendelPath?.minutes);
+
+    const bluePath = findShortestMetroPath('solna-centrum', 't-centralen');
+    expect(bluePath).not.toBeNull();
+    expect(bluePath?.usedLines).toContain('blue');
+    expect(bluePath?.stopsCount).toBe(5);
+    expect(bluePath?.transfersCount).toBe(0);
+  });
+
+  it('supports assumedWalkToStationMinutes for suburb-level commutes', () => {
+    const res = computeCommute({ lat: 59.2784, lng: 18.0102 }, CENTRALEN_DESTINATION, 60, {
+      assumedWalkToStationMinutes: 10,
+    });
+    expect(res.walkToStationMinutes).toBe(10);
+    expect(res.trainMinutes).toBe(9);
+    expect(res.stopsCount).toBe(3);
+    expect(res.transfersCount).toBe(0);
   });
 });

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Share2, X } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { SharePayload } from '../types';
 
 export interface ShareBannerProps {
@@ -10,6 +11,7 @@ export interface ShareBannerProps {
 }
 
 export function ShareBanner({ payload, onMerge, onReplace, onDismiss }: ShareBannerProps) {
+  const { t } = useLanguage();
   return (
     <AnimatePresence>
       {payload && (
@@ -27,9 +29,14 @@ export function ShareBanner({ payload, onMerge, onReplace, onDismiss }: ShareBan
           <div className="flex items-center gap-2 font-medium">
             <Share2 className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
             <span>
-              Shared shortlist ready ({payload.homes.length}{' '}
-              {payload.homes.length === 1 ? 'home' : 'homes'}
-              {payload.maxCommuteMinutes ? `, ${payload.maxCommuteMinutes} min limit` : ''}).
+              {t('share.bannerReady', {
+                count: payload.homes.length,
+                homeWord:
+                  payload.homes.length === 1 ? t('share.homeSingular') : t('share.homePlural'),
+                limitPart: payload.maxCommuteMinutes
+                  ? t('share.limitPart', { min: payload.maxCommuteMinutes })
+                  : '',
+              })}
             </span>
           </div>
 
@@ -40,7 +47,7 @@ export function ShareBanner({ payload, onMerge, onReplace, onDismiss }: ShareBan
               className="rounded-lg px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
               style={{ backgroundColor: 'var(--accent)' }}
             >
-              Merge into my list
+              {t('share.mergeBtn')}
             </button>
             <button
               type="button"
@@ -52,12 +59,12 @@ export function ShareBanner({ payload, onMerge, onReplace, onDismiss }: ShareBan
                 color: 'var(--text-primary)',
               }}
             >
-              Replace my list
+              {t('share.replaceBtn')}
             </button>
             <button
               type="button"
               onClick={onDismiss}
-              aria-label="Dismiss shared shortlist"
+              aria-label={t('share.dismissAria')}
               className="p-1 rounded cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >

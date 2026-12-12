@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
-import { Bookmark, ChevronDown, ChevronUp, CloudSnow, GripVertical, Layers, Map as MapIcon, ShieldCheck, SlidersHorizontal, Sun, Wind, X } from 'lucide-react';
+import { Bookmark, GripVertical, Layers, Map as MapIcon, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { CENTRALEN_DESTINATION } from './data/metro';
 import { DEFAULT_MAX_RENT_SEK, DEFAULT_MIN_RENT_SEK, NEIGHBORHOODS } from './data/neighborhoods';
 import { FALLBACK_POIS } from './data/fallbackPois';
@@ -9,16 +9,18 @@ import {
   cacheAllStockholmData,
   clearPoiCache,
   fetchPoisWithFallback,
-  POI_CATEGORY_META,
+  getPoiCategoryShortLabel,
   type CacheAllProgress,
 } from './lib/overpass';
 import {
   clearAllDataCache,
   loadAllCachedPois,
+  loadCachedSafetyData,
   loadCacheMeta,
   type DataCacheMeta,
 } from './lib/dataCache';
 import { fetchStockholmWeather } from './lib/weather';
+import { useLanguage } from './i18n/LanguageContext';
 import {
   decodeSharePayload,
   encodeSharePayload,
@@ -42,7 +44,9 @@ import { TopBar } from './components/TopBar';
 import {
   CENTRALEN_TIME_BANDS,
   filterNeighborhoods,
+  getCorridorLabel,
   getDirectToCentralenInfo,
+  getPoiFilterGroupLabel,
   getTimeBandForMinutes,
   POI_FILTER_GROUPS,
   type CentralenTimeBandId,
@@ -59,6 +63,7 @@ import {
   type OfficeLocation,
   type PoiCategory,
   type PoiItem,
+  type SafetyRefreshSnapshot,
   type SavedHome,
   type SharePayload,
   type ThemeMode,
@@ -77,6 +82,7 @@ function loadInitialTheme(): ThemeMode {
 }
 
 export default function App() {
+  const { lang, t } = useLanguage();
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
   const [office, setOffice] = useState<OfficeLocation>(CENTRALEN_DESTINATION);
   const [maxCommuteMinutes, setMaxCommuteMinutes] = useState(DEFAULT_MAX_COMMUTE_MINUTES);
@@ -113,9 +119,9 @@ export default function App() {
   const [llmEnabled, setLlmEnabled] = useState(false);
   const [highlightedNeighborhoodId, setHighlightedNeighborhoodId] = useState<string | null>(null);
   const [liveWeather, setLiveWeather] = useState<LiveStockholmWeather | null>(null);
-  const [weatherExpanded, setWeatherExpanded] = useState(false);
   const [cachedAllPois, setCachedAllPois] = useState<PoiItem[]>([]);
   const [dataCacheMeta, setDataCacheMeta] = useState<DataCacheMeta | null>(null);
+  const [safetySnapshot, setSafetySnapshot] = useState<SafetyRefreshSnapshot | null>(null);
   const [isCachingAll, setIsCachingAll] = useState(false);
   const [cacheProgress, setCacheProgress] = useState<CacheAllProgress | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<{
@@ -133,16 +139,26 @@ export default function App() {
     fetchStockholmWeather().then((w) => {
       if (!cancelled) setLiveWeather(w);
     });
-    loadAllCachedPois().then((cached) => {
-      if (!cancelled && cached.length > 0) setCachedAllPois(cached);
-    });
     loadCacheMeta().then((meta) => {
       if (!cancelled && meta) setDataCacheMeta(meta);
+    });
+    loadCachedSafetyData().then((snap) => {
+      if (!cancelled && snap) setSafetySnapshot(snap);
     });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadAllCachedPois(lang).then((cached) => {
+      if (!cancelled && cached.length > 0) setCachedAllPois(cached);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
 
   const cacheAbortRef = useRef<AbortController | null>(null);
 
@@ -153,7 +169,7 @@ export default function App() {
     setIsCachingAll(true);
     setCacheProgress({
       completed: 0,
-      total: 24,
+      total: 26,
       currentCategory: 'ica',
       stageLabel: 'Starting polite multi-source sync…',
     });
@@ -164,23 +180,26 @@ export default function App() {
         {
           signal: controller.signal,
           forceRefresh,
+          lang,
           onIncrementalPois: (partial) => setCachedAllPois(partial),
         }
       );
       if (controller.signal.aborted) {
-        const saved = await loadAllCachedPois();
+        const saved = await loadAllCachedPois(lang);
         if (saved.length > 0) setCachedAllPois(saved);
         showToast('Caching paused — already-saved data is kept for resume.');
         return;
       }
-      const all = await loadAllCachedPois();
+      const all = await loadAllCachedPois(lang);
       setCachedAllPois(all);
       setDataCacheMeta(meta);
+      const snap = await loadCachedSafetyData();
+      setSafetySnapshot(snap);
       const refreshed = await fetchPoisWithFallback(activeCategories);
       setPois(refreshed.pois);
       setUsedFallback(refreshed.usedFallback);
       showToast(
-        `Cached ${meta.totalPois.toLocaleString()} POIs (60-day cache: OSM, Wikipedia & SL) across ${meta.suburbsCount} suburbs.`
+        `Cached ${meta.totalPois.toLocaleString()} POIs + Crime & Safety (OSM, Wikipedia, SL, Polisen & Brå) across ${meta.suburbsCount} suburbs.`
       );
     } finally {
       cacheAbortRef.current = null;
@@ -198,7 +217,8 @@ export default function App() {
     clearPoiCache();
     setCachedAllPois([]);
     setDataCacheMeta(null);
-    showToast('Cleared local POI cache.');
+    setSafetySnapshot(null);
+    showToast('Cleared local POI & safety cache.');
   }
 
   const allKnownPois = useMemo(() => {
@@ -301,32 +321,41 @@ export default function App() {
       return;
     }
     const parts: string[] = [];
-    if (selectedCorridors.length > 0) parts.push(selectedCorridors.join(' + '));
+    if (selectedCorridors.length > 0) {
+      parts.push(selectedCorridors.map((c) => getCorridorLabel(c, lang)).join(' + '));
+    }
     if (selectedTimeBands.length > 0) {
       const bandLabels = selectedTimeBands.map(
         (id) => CENTRALEN_TIME_BANDS.find((b) => b.id === id)?.label ?? id
       );
-      parts.push(`${bandLabels.join(' / ')} to T-Centralen`);
+      parts.push(`${bandLabels.join(' / ')} → T-Centralen`);
     }
     if (selectedPoiGroups.length > 0) {
       parts.push(
-        `POIs: ${selectedPoiGroups
-          .map((id) => POI_FILTER_GROUPS.find((g) => g.id === id)?.label ?? id)
+        `${t('filters.poisLabel')} ${selectedPoiGroups
+          .map((id) => getPoiFilterGroupLabel(id, lang))
           .join(' + ')}`
       );
     }
     if (selectedPoiCategories.length > 0) {
       parts.push(
-        `Amenities: ${selectedPoiCategories
-          .map((c) => POI_CATEGORY_META[c].shortLabel)
+        `${t('filters.amenitiesLabel')} ${selectedPoiCategories
+          .map((c) => getPoiCategoryShortLabel(c, lang))
           .join(' + ')}`
       );
     }
     if (areaSearch.trim()) parts.push(`"${areaSearch.trim()}"`);
     const summary =
       parts.length > 0
-        ? `Showing ${filteredAreas.length} of ${NEIGHBORHOODS.length} areas · ${parts.join(' · ')}`
-        : `Showing all ${filteredAreas.length} areas · Rent ${minRentSek.toLocaleString()}–${maxRentSek.toLocaleString()} SEK`;
+        ? `${t('filters.showingCount', {
+            shown: filteredAreas.length,
+            total: NEIGHBORHOODS.length,
+          })} · ${parts.join(' · ')}`
+        : t('filters.toastShowingAllRent', {
+            total: NEIGHBORHOODS.length,
+            min: minRentSek.toLocaleString(),
+            max: maxRentSek.toLocaleString(),
+          });
     showToast(summary, 5000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areaSearch, selectedCorridors, selectedTimeBands, selectedPoiGroups, selectedPoiCategories, minRentSek, maxRentSek]);
@@ -691,6 +720,7 @@ export default function App() {
             setMinRentSek(min);
             setMaxRentSek(max);
           }}
+          liveWeather={liveWeather}
         />
 
         {/* Main Split-Pane Workspace */}
@@ -707,161 +737,11 @@ export default function App() {
             }}
           >
             <style>{`@media (min-width: 768px) { aside[data-left-sidebar="true"] { width: ${leftWidth}px !important; } }`}</style>
-            {/* Fixed Live Stockholm Weather Pill (click to expand/compress) */}
-            {liveWeather && (
-              <div
-                data-tour="weather-pill"
-                className="shrink-0 border-b px-3 py-1.5"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-              >
-                <button
-                  type="button"
-                  aria-expanded={weatherExpanded}
-                  onClick={() => setWeatherExpanded((v) => !v)}
-                  className="w-full text-left rounded-xl border px-2.5 py-1 text-[10px] space-y-1 cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor:
-                      liveWeather.severity === 'harsh'
-                        ? 'var(--warning-soft)'
-                        : 'var(--bg-muted)',
-                    borderColor:
-                      liveWeather.severity === 'harsh'
-                        ? 'var(--warning)'
-                        : 'var(--border-subtle)',
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-semibold truncate">
-                      {liveWeather.severity === 'mild' ? (
-                        <Sun className="w-3 h-3 shrink-0" style={{ color: 'var(--accent)' }} />
-                      ) : (
-                        <CloudSnow className="w-3 h-3 shrink-0" style={{ color: 'var(--warning)' }} />
-                      )}
-                      <span className="truncate">
-                        Stockholm: {liveWeather.temperatureC}°C (feels {liveWeather.feelsLikeC}°C) ·{' '}
-                        {liveWeather.conditionLabel}
-                      </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 shrink-0 tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                      <span className="inline-flex items-center gap-0.5">
-                        <Wind className="w-2.5 h-2.5" />
-                        {liveWeather.windKmh} km/h
-                      </span>
-                      {weatherExpanded ? (
-                        <ChevronUp className="w-3 h-3" />
-                      ) : (
-                        <ChevronDown className="w-3 h-3" />
-                      )}
-                    </span>
-                  </div>
-
-                  {weatherExpanded && (
-                    <div
-                      className="pt-1.5 border-t space-y-1.5 text-[10px] leading-snug"
-                      style={{
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-secondary)',
-                      }}
-                    >
-                      <div>{liveWeather.advisory}</div>
-                      <div
-                        className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] tabular-nums"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        {liveWeather.tempMaxC !== undefined && liveWeather.tempMinC !== undefined && (
-                          <span>
-                            Hi/Lo: <strong style={{ color: 'var(--text-primary)' }}>{liveWeather.tempMaxC}° / {liveWeather.tempMinC}°</strong>
-                          </span>
-                        )}
-                        {liveWeather.windGustsKmh !== undefined && (
-                          <span>
-                            Gusts: <strong style={{ color: 'var(--text-primary)' }}>{liveWeather.windGustsKmh} km/h</strong>
-                          </span>
-                        )}
-                        {liveWeather.sunrise && liveWeather.sunset && (
-                          <span>
-                            Daylight: <strong style={{ color: 'var(--text-primary)' }}>{liveWeather.sunrise}–{liveWeather.sunset}</strong>
-                            {liveWeather.daylightHours !== undefined ? ` (${liveWeather.daylightHours}h)` : ''}
-                          </span>
-                        )}
-                        {liveWeather.sunshineHours !== undefined && liveWeather.uvIndexMax !== undefined && (
-                          <span>
-                            Sun / UV: <strong style={{ color: 'var(--text-primary)' }}>{liveWeather.sunshineHours}h · UV {liveWeather.uvIndexMax}</strong>
-                          </span>
-                        )}
-                        <span>
-                          Rain / Snow:{' '}
-                          <strong style={{ color: 'var(--text-primary)' }}>
-                            {liveWeather.rainMm ?? liveWeather.precipitationMm} mm
-                          </strong>
-                          {liveWeather.snowDepthCm && liveWeather.snowDepthCm > 0
-                            ? ` · ${liveWeather.snowDepthCm} cm snow`
-                            : ''}
-                          {liveWeather.precipProbMaxPct !== undefined
-                            ? ` · ${liveWeather.precipProbMaxPct}%`
-                            : ''}
-                        </span>
-                        {liveWeather.visibilityKm !== undefined && (
-                          <span>
-                            Visibility: <strong style={{ color: 'var(--text-primary)' }}>{liveWeather.visibilityKm} km</strong>
-                          </span>
-                        )}
-                      </div>
-                      {liveWeather.nextHours && liveWeather.nextHours.length > 0 && (
-                        <div className="grid grid-cols-4 gap-1 pt-1">
-                          {liveWeather.nextHours.map((pt) => (
-                            <div
-                              key={pt.timeLabel}
-                              className="rounded-md border px-1.5 py-0.5 text-center tabular-nums"
-                              style={{
-                                backgroundColor: 'var(--bg-surface)',
-                                borderColor: 'var(--border-subtle)',
-                              }}
-                            >
-                              <div className="text-[9px]" style={{ color: 'var(--text-muted)' }}>
-                                {pt.timeLabel}
-                              </div>
-                              <div className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                                {pt.tempC}°
-                              </div>
-                              <div className="text-[9px]" style={{ color: 'var(--text-muted)' }}>
-                                {pt.precipProbPct}%
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      <div className="flex items-center justify-between gap-2 pt-0.5" style={{ color: 'var(--text-muted)' }}>
-                        <span>
-                          Precip: {liveWeather.precipitationMm} mm
-                          {liveWeather.extraWalkMinutes > 0
-                            ? ` · +${liveWeather.extraWalkMinutes}m outdoor walk`
-                            : ''}
-                        </span>
-                        <a
-                          href="https://open-meteo.com/en/docs#latitude=59.3293&longitude=18.0686&current=temperature_2m,apparent_temperature,precipitation,wind_speed_10m,weather_code&hourly=temperature_2m,precipitation,wind_speed_10m&timezone=Europe%2FStockholm"
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="underline"
-                          style={{ color: 'var(--text-muted)' }}
-                        >
-                          Open-Meteo Stockholm
-                        </a>
-                      </div>
-                    </div>
-                  )}
-                </button>
-              </div>
-            )}
 
             {/* Sidebar Tabs */}
             <nav
               role="tablist"
-              aria-label="Workspace sections"
+              aria-label={t('tabs.workspaceAria')}
               className="grid grid-cols-3 border-b shrink-0"
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -869,9 +749,19 @@ export default function App() {
               }}
             >
               {[
-                { id: 'layers' as const, label: 'Explore', icon: Layers },
-                { id: 'areas' as const, label: `Areas (${selectedNeighborhoodIds.length > 0 ? `${selectedNeighborhoodIds.length}/` : ''}${filteredAreas.length})`, icon: ShieldCheck },
-                { id: 'shortlist' as const, label: `Shortlist (${homes.length})`, icon: Bookmark },
+                { id: 'layers' as const, label: t('tabs.explore'), icon: Layers },
+                {
+                  id: 'areas' as const,
+                  label: t('tabs.areas', {
+                    count: `${selectedNeighborhoodIds.length > 0 ? `${selectedNeighborhoodIds.length}/` : ''}${filteredAreas.length}`,
+                  }),
+                  icon: ShieldCheck,
+                },
+                {
+                  id: 'shortlist' as const,
+                  label: t('tabs.shortlist', { count: homes.length }),
+                  icon: Bookmark,
+                },
               ].map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
@@ -930,6 +820,7 @@ export default function App() {
                   highlightedNeighborhoodId={highlightedNeighborhoodId}
                   filteredAreas={filteredAreas}
                   liveWeather={liveWeather}
+                  safetySnapshot={safetySnapshot}
                   onToggleNeighborhood={handleToggleNeighborhood}
                   onSelectAllNeighborhoods={(ids) => setSelectedNeighborhoodIds(ids)}
                   onClearSelectedNeighborhoods={() => setSelectedNeighborhoodIds([])}
@@ -1073,6 +964,7 @@ export default function App() {
             onCancelCacheAll={handleCancelCacheAll}
             onClearDataCache={() => void handleClearDataCache()}
             isCachingAll={isCachingAll}
+            safetySnapshot={safetySnapshot}
           />
 
           {/* Docked / Slide-over Right Rental Sites & Sources Panel */}
@@ -1094,7 +986,7 @@ export default function App() {
               }}
             >
               <MapIcon className="w-3.5 h-3.5" />
-              Map
+              {t('tabs.mobileMap')}
             </button>
             <button
               type="button"
@@ -1106,7 +998,7 @@ export default function App() {
               }}
             >
               <Layers className="w-3.5 h-3.5" />
-              Sidebar
+              {t('tabs.mobileSidebar')}
             </button>
           </div>
         </div>

@@ -2,19 +2,22 @@ import { METRO_STATIONS } from '../data/metro';
 import { NEIGHBORHOODS } from '../data/neighborhoods';
 import {
   computeCommute,
-  estimateWalkMinutes,
   findShortestMetroPath,
   haversineKm,
 } from './commute';
 import { summarizeAreaPois } from './geo';
-import type {
-  CommuteResult,
-  MetroLineColor,
-  MetroStation,
-  Neighborhood,
-  OfficeLocation,
-  PoiCategory,
-  PoiItem,
+import { matchesSuburbSearch } from './searchNormalize';
+import {
+  ASSUMED_HOME_TO_TRANSIT_MINUTES,
+  type CommuteLeg,
+  type CommuteResult,
+  type Language,
+  type MetroLineColor,
+  type MetroStation,
+  type Neighborhood,
+  type OfficeLocation,
+  type PoiCategory,
+  type PoiItem,
 } from '../types';
 
 export type PoiFilterGroupId =
@@ -53,8 +56,48 @@ export const CORRIDOR_OPTIONS = [
   'Green West',
   'Green South',
   'Blue Line',
+  'Commuter Rail',
   'Greater Stockholm',
 ] as const;
+
+const CORRIDOR_LABELS_SV: Record<Neighborhood['corridor'], string> = {
+  'Inner City': 'Innerstan',
+  'Red South': 'Röda linjen söder',
+  'Red North': 'Röda linjen norr',
+  'Green West': 'Gröna linjen väster',
+  'Green South': 'Gröna linjen söder',
+  'Blue Line': 'Blå linjen',
+  'Commuter Rail': 'Pendeltåg',
+  'Greater Stockholm': 'Storstockholm',
+};
+
+export function getCorridorLabel(
+  corridor: Neighborhood['corridor'],
+  lang: Language = 'en'
+): string {
+  return lang === 'sv' ? CORRIDOR_LABELS_SV[corridor] ?? corridor : corridor;
+}
+
+const POI_FILTER_GROUP_SV: Record<PoiFilterGroupId, string> = {
+  grocery: 'Matbutiker',
+  gym: 'Gym',
+  mall: 'Köpcentrum',
+  dining: 'Mat & pubar',
+  park: 'Parker',
+  culture: 'Kultur & bio',
+  transit: 'Trafik (J/L/B)',
+  ferry: 'Färjor (F)',
+  airport: 'Flygplatser',
+  family: 'Skolor & vård',
+};
+
+export function getPoiFilterGroupLabel(
+  groupId: PoiFilterGroupId,
+  lang: Language = 'en'
+): string {
+  if (lang === 'sv') return POI_FILTER_GROUP_SV[groupId] ?? groupId;
+  return POI_FILTER_GROUPS.find((g) => g.id === groupId)?.label ?? groupId;
+}
 
 export type CorridorOption = (typeof CORRIDOR_OPTIONS)[number];
 
@@ -68,6 +111,7 @@ export const LINE_FILTERS: Array<{ id: LineFilter; label: string; color?: string
   { id: 'red', label: 'Red', color: 'var(--sl-red)' },
   { id: 'green', label: 'Green', color: 'var(--sl-green)' },
   { id: 'blue', label: 'Blue', color: 'var(--sl-blue)' },
+  { id: 'commuter', label: 'Commuter (J)', color: 'var(--sl-commuter)' },
 ];
 
 export type CentralenTimeBandId =
@@ -104,27 +148,55 @@ export interface DirectCentralenInfo {
   walkMinutes: number;
   trainMinutes: number;
   totalMinutes: number;
+  stopsCount: number;
+  transfersCount: number;
+  transferStation: MetroStation | null;
+  legs: CommuteLeg[];
 }
 
 export function getDirectToCentralenInfo(hood: Neighborhood): DirectCentralenInfo {
+  const servingMatches = hood.servingStations
+    .map((name) => METRO_STATIONS.find((s) => s.name.toLowerCase() === name.toLowerCase()))
+    .filter((s): s is MetroStation => Boolean(s));
+
   let bestStation = METRO_STATIONS[0];
-  let bestDist = Infinity;
-  for (const s of METRO_STATIONS) {
-    if (s.id === 't-centralen') continue;
-    const d = haversineKm(hood.center, s);
-    if (d < bestDist) {
-      bestDist = d;
-      bestStation = s;
+  if (servingMatches.length > 0) {
+    bestStation = [...servingMatches].sort(
+      (a, b) => haversineKm(hood.center, a) - haversineKm(hood.center, b)
+    )[0];
+  } else {
+    let bestDist = Infinity;
+    for (const s of METRO_STATIONS) {
+      if (s.id === 't-centralen') continue;
+      const d = haversineKm(hood.center, s);
+      if (d < bestDist) {
+        bestDist = d;
+        bestStation = s;
+      }
     }
   }
-  const walkMinutes = Math.max(1, Math.round(estimateWalkMinutes(bestDist)));
+  const walkMinutes = ASSUMED_HOME_TO_TRANSIT_MINUTES;
   const path = findShortestMetroPath(bestStation.id, 't-centralen');
   const trainMinutes = path ? path.minutes : 0;
+  const legs: CommuteLeg[] = [
+    {
+      kind: 'walk',
+      minutes: walkMinutes,
+      fromLabel: 'Home',
+      toLabel: bestStation.name,
+    },
+    ...(path?.legs ?? []),
+  ];
+  const totalMinutes = legs.reduce((sum, l) => sum + l.minutes, 0);
   return {
     station: bestStation,
     walkMinutes,
     trainMinutes,
-    totalMinutes: walkMinutes + trainMinutes,
+    totalMinutes,
+    stopsCount: path?.stopsCount ?? 0,
+    transfersCount: path?.transfersCount ?? 0,
+    transferStation: path?.transferStation ?? null,
+    legs,
   };
 }
 
@@ -160,7 +232,6 @@ export function filterNeighborhoods(params: {
   office: OfficeLocation;
   maxCommuteMinutes: number;
 }): FilteredNeighborhoodItem[] {
-  const q = params.search.trim().toLowerCase();
   const selectedCorridors = params.selectedCorridors ?? [];
   const selectedTimeBands = params.selectedTimeBands ?? [];
   const selectedPoiCategories = params.selectedPoiCategories ?? [];
@@ -172,7 +243,9 @@ export function filterNeighborhoods(params: {
     const directCentralen = getDirectToCentralenInfo(hood);
     return {
       hood,
-      commute: computeCommute(hood.center, params.office, params.maxCommuteMinutes),
+      commute: computeCommute(hood.center, params.office, params.maxCommuteMinutes, {
+        assumedWalkToStationMinutes: ASSUMED_HOME_TO_TRANSIT_MINUTES,
+      }),
       directCentralen,
       servingLines: getServingLines(hood, directCentralen.station),
     };
@@ -199,15 +272,18 @@ export function filterNeighborhoods(params: {
         const hasAllCategories = selectedPoiCategories.every((cat) => presentCats.has(cat));
         if (!hasAllCategories) return false;
       }
-      if (!q) return true;
-      return (
-        hood.name.toLowerCase().includes(q) ||
-        hood.vibe.toLowerCase().includes(q) ||
-        hood.shopping.toLowerCase().includes(q) ||
-        hood.servingStations.some((s) => s.toLowerCase().includes(q))
+      if (!params.search.trim()) return true;
+      return matchesSuburbSearch(
+        hood,
+        params.search,
+        getCorridorLabel(hood.corridor, 'sv')
       );
     })
-    .sort((a, b) => a.commute.totalMinutes - b.commute.totalMinutes);
+    .sort((a, b) =>
+      params.office.isDefault
+        ? a.directCentralen.totalMinutes - b.directCentralen.totalMinutes
+        : a.commute.totalMinutes - b.commute.totalMinutes
+    );
 }
 
 export type CardinalDirection = 'N' | 'E' | 'S' | 'W';

@@ -14,6 +14,7 @@ import {
 } from 'react-leaflet';
 import {
   BLUE_LINE_BRANCHES,
+  COMMUTER_LINE_BRANCHES,
   GREEN_LINE_BRANCHES,
   METRO_STATION_MAP,
   METRO_STATIONS,
@@ -33,10 +34,14 @@ import {
   haversineKm,
 } from '../lib/commute';
 import { pointInPolygon, summarizeAreaPois } from '../lib/geo';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   buildGoogleMapsPlaceUrl,
   buildOsmUrl,
+  getPoiCategoryLabel,
+  getPoiCategoryShortLabel,
   getPoiWebsiteUrl,
+  getTypicalHoursForPoi,
   POI_CATEGORY_META,
 } from '../lib/overpass';
 import type { LineFilter } from '../lib/areaFilters';
@@ -218,6 +223,17 @@ export function StockholmMap({
     []
   );
 
+  const commuterPolylines = useMemo(
+    () =>
+      COMMUTER_LINE_BRANCHES.map((branch) =>
+        branch
+          .map((id) => METRO_STATION_MAP[id])
+          .filter(Boolean)
+          .map((s) => [s.lat, s.lng] as [number, number])
+      ),
+    []
+  );
+
   const selectedNeighborhoods = useMemo(
     () => NEIGHBORHOODS.filter((h) => selectedNeighborhoodIds.includes(h.id)),
     [selectedNeighborhoodIds]
@@ -229,6 +245,7 @@ export function StockholmMap({
     return NEIGHBORHOODS.filter((h) => allowed.has(h.id));
   }, [hasActiveSuburbFilter, filteredNeighborhoodIds]);
 
+  const { lang, localizeNeighborhood, localizeStationDetail, t } = useLanguage();
   const activeFocusNeighborhoods = useMemo(() => {
     if (selectedNeighborhoods.length > 0) return selectedNeighborhoods;
     if (hasActiveSuburbFilter) return filteredNeighborhoods;
@@ -303,8 +320,8 @@ export function StockholmMap({
           }}
         >
           {pickMode === 'home'
-            ? 'Click anywhere on the map to place the home pin'
-            : 'Click anywhere on the map to move the office pin'}
+            ? t('map.pickHomeBanner')
+            : t('map.pickOfficeBanner')}
         </div>
       )}
 
@@ -319,8 +336,20 @@ export function StockholmMap({
         >
           <span>
             {selectedNeighborhoodIds.length > 0
-              ? `${selectedNeighborhoodIds.length} ${selectedNeighborhoodIds.length === 1 ? 'area' : 'areas'} focused`
-              : `${visibleNeighborhoods.length} ${visibleNeighborhoods.length === 1 ? 'area' : 'areas'} filtered`}
+              ? t('map.focusedAreasCount', {
+                  count: selectedNeighborhoodIds.length,
+                  word:
+                    selectedNeighborhoodIds.length === 1
+                      ? t('map.areaSingular')
+                      : t('map.areaPlural'),
+                })
+              : t('map.filteredAreasCount', {
+                  count: visibleNeighborhoods.length,
+                  word:
+                    visibleNeighborhoods.length === 1
+                      ? t('map.areaSingular')
+                      : t('map.areaPlural'),
+                })}
           </span>
           {selectedNeighborhoodIds.length > 0 ? (
             <button
@@ -329,7 +358,7 @@ export function StockholmMap({
               className="underline cursor-pointer"
               style={{ color: 'var(--accent)' }}
             >
-              Show all
+              {t('map.showAll')}
             </button>
           ) : (
             onResetSuburbFilters && (
@@ -339,7 +368,7 @@ export function StockholmMap({
                 className="underline cursor-pointer"
                 style={{ color: 'var(--accent)' }}
               >
-                Reset filters
+                {t('map.resetFilters')}
               </button>
             )
           )}
@@ -364,7 +393,8 @@ export function StockholmMap({
 
         {/* Suburb Zone Contours (scoped to selected or filtered areas when active) */}
         {showNeighborhoods &&
-          visibleNeighborhoods.map((hood) => {
+          visibleNeighborhoods.map((rawHood) => {
+            const hood = localizeNeighborhood(rawHood);
             const color = safetyColor(hood.safetyTier);
             const isSelected = selectedNeighborhoodIds.includes(hood.id);
             const areaPoiSummary = summarizeAreaPois(hood, pois);
@@ -397,34 +427,38 @@ export function StockholmMap({
                       {hood.safetyNote}
                     </p>
                     <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                      <strong>Winter commute ({hood.weatherCommute.label}):</strong>{' '}
+                      <strong>
+                        {t('areas.winterCommute')} ({hood.weatherCommute.label}):
+                      </strong>{' '}
                       {hood.weatherCommute.tip}
                     </p>
                     <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                      <strong>Dining &amp; Entertainment:</strong> {hood.entertainmentAndDining}
+                      <strong>{t('areas.dining')}:</strong> {hood.entertainmentAndDining}
                     </p>
                     <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                      <strong>Culture:</strong> {hood.cultureAndHistory}
+                      <strong>{t('areas.culture')}:</strong> {hood.cultureAndHistory}
                     </p>
                     <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                      <strong>Shopping:</strong> {hood.shopping}
+                      <strong>{t('areas.shopping')}:</strong> {hood.shopping}
                     </p>
                     {areaPoiSummary.length > 0 && (
                       <div className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                        <strong>POIs in area:</strong>{' '}
-                        {areaPoiSummary.map((p) => `${p.label} (${p.count})`).join(', ')}
+                        <strong>{t('map.poisInArea')}</strong>{' '}
+                        {areaPoiSummary
+                          .map((p) => `${getPoiCategoryShortLabel(p.category, lang)} (${p.count})`)
+                          .join(', ')}
                       </div>
                     )}
                     <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      Typical rent: {hood.rentRangeSek}
+                      {t('areas.typicalRent')}: {hood.rentRangeSek}
                     </div>
                     <div className="space-y-1 pt-1.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-                          Rentals:
+                          {t('areas.rentals')}:
                         </span>
                         <a
-                          href={buildQasaAreaUrl(hood.searchAreaQuery, minRentSek, maxRentSek)}
+                          href={buildQasaAreaUrl(hood.searchAreaQuery, minRentSek, maxRentSek, lang)}
                           target="_blank"
                           rel="noreferrer"
                           className="underline font-semibold"
@@ -444,7 +478,7 @@ export function StockholmMap({
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
-                          Sources:
+                          {t('areas.sources')}:
                         </span>
                         {hood.citations
                           .filter((c) => !c.url.includes('qasa.se'))
@@ -519,6 +553,18 @@ export function StockholmMap({
             }}
           />
         ))}
+        {commuterPolylines.map((coords, i) => (
+          <Polyline
+            key={`commuter-branch-${i}`}
+            positions={coords}
+            pathOptions={{
+              color: '#BE185D',
+              weight: activeLineFilter === 'commuter' ? 5 : activeLineFilter === 'all' ? 3.5 : 2,
+              opacity: activeLineFilter === 'all' || activeLineFilter === 'commuter' ? 0.86 : 0.16,
+              dashArray: '8 5',
+            }}
+          />
+        ))}
 
         {/* Metro Stations (Stockholm T-bana Logo Badges) */}
         {METRO_STATIONS.map((station) => {
@@ -534,16 +580,19 @@ export function StockholmMap({
                 haversineKm(station, h.center) <= 1.0
             );
           const isHighlightedStation = matchesLine && matchesFocusArea;
-          const lineKind: 'red' | 'green' | 'blue' | 'interchange' =
+          const lineKind: 'red' | 'green' | 'blue' | 'commuter' | 'interchange' =
             station.lines.length > 1
               ? 'interchange'
               : station.lines[0] === 'red'
                 ? 'red'
                 : station.lines[0] === 'blue'
                   ? 'blue'
-                  : 'green';
+                  : station.lines[0] === 'commuter'
+                    ? 'commuter'
+                    : 'green';
           const commute = computeCommute(station, office, maxCommuteMinutes);
-          const stationDetail = getStationDetail(station);
+          const rawStationDetail = getStationDetail(station);
+          const stationDetail = rawStationDetail ? localizeStationDetail(rawStationDetail) : undefined;
 
           return (
             <Marker
@@ -563,7 +612,10 @@ export function StockholmMap({
               <Tooltip direction="top" offset={[0, -6]}>
                 <span className="font-semibold text-xs">{station.name}</span>
                 <span className="text-[11px] ml-1.5">
-                  (~{commute.totalMinutes}m to {office.name === 'Centralen' ? 'T-Centralen' : office.name})
+                  {t('map.tooltipCommute', {
+                    min: commute.totalMinutes,
+                    hub: office.name === 'Centralen' ? 'T-Centralen' : office.name,
+                  })}
                 </span>
               </Tooltip>
               <Popup>
@@ -585,7 +637,9 @@ export function StockholmMap({
                               ? '#D71D24'
                               : b.startsWith('T10') || b.startsWith('T11')
                                 ? '#0079C2'
-                                : '#179D4D',
+                                : b.startsWith('4')
+                                  ? '#BE185D'
+                                  : '#179D4D',
                         }}
                       >
                         {b}
@@ -594,17 +648,22 @@ export function StockholmMap({
                   </div>
                   <div className="text-[11px] space-y-0.5" style={{ color: 'var(--text-secondary)' }}>
                     {commute.isDirectWalk ? (
-                      <div>Direct walk: ~{commute.totalMinutes} min to {office.name}</div>
+                      <div>{t('map.directWalk', { min: commute.totalMinutes, hub: office.name })}</div>
                     ) : (
                       <>
                         <div>
-                          T-bana {station.name} → {commute.destStation?.name}:{' '}
+                          {t('map.tbanaRoute', {
+                            from: station.name,
+                            to: commute.destStation?.name ?? '',
+                          })}
                           <strong>{commute.trainMinutes} min</strong>
-                          {commute.transferStation ? ` (via ${commute.transferStation.name})` : ''}
+                          {commute.transferStation
+                            ? t('shortlist.viaTransfer', { station: commute.transferStation.name })
+                            : ''}
                         </div>
                         <div>
                           {commute.destStation?.name} → {office.name}:{' '}
-                          <strong>{commute.walkFromStationMinutes} min walk</strong>
+                          <strong>{t('map.walkMinLabel', { min: commute.walkFromStationMinutes })}</strong>
                         </div>
                       </>
                     )}
@@ -615,10 +674,10 @@ export function StockholmMap({
                       style={{ color: 'var(--text-secondary)', borderColor: 'var(--border-subtle)' }}
                     >
                       <div>
-                        <strong>Exits:</strong> {stationDetail.entrances.join(' · ')}
+                        <strong>{t('map.exits')}</strong> {stationDetail.entrances.join(' · ')}
                       </div>
                       <div>
-                        <strong>Amenities:</strong> {stationDetail.amenities.slice(0, 3).join(', ')}
+                        <strong>{t('map.amenities')}</strong> {stationDetail.amenities.slice(0, 3).join(', ')}
                       </div>
                     </div>
                   )}
@@ -630,21 +689,21 @@ export function StockholmMap({
                       className="underline font-semibold"
                       style={{ color: 'var(--accent)' }}
                     >
-                      Route to {office.name}
+                      {t('map.routeToOffice', { hub: office.name })}
                     </a>
                     <a
-                      href="https://sl.se/en"
+                      href={lang === 'sv' ? 'https://sl.se/' : 'https://sl.se/en'}
                       target="_blank"
                       rel="noreferrer"
                       className="underline font-medium"
                       style={{ color: 'var(--accent)' }}
                     >
-                      SL Planner (EN)
+                      {t('map.slPlanner')}
                     </a>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <a
-                      href={buildQasaAreaUrl(station.name, minRentSek, maxRentSek)}
+                      href={buildQasaAreaUrl(station.name, minRentSek, maxRentSek, lang)}
                       target="_blank"
                       rel="noreferrer"
                       className="underline font-medium"
@@ -671,7 +730,8 @@ export function StockholmMap({
         {/* Active POI Markers (Visual Logo/Icon Badges; Train/Tram/Bus Prominent in Focused Areas) */}
         {visiblePois.map((poi) => {
           const meta = POI_CATEGORY_META[poi.category];
-          const websiteUrl = getPoiWebsiteUrl(poi);
+          const websiteUrl = getPoiWebsiteUrl(poi, lang);
+          const displayHours = poi.openingHours ?? getTypicalHoursForPoi(poi, lang) ?? poi.typicalHours;
           const isTransit = isTransitCategory(poi.category);
           const isProminentTransit =
             isTransit && (activeFocusNeighborhoods.length > 0 || hasActiveSuburbFilter);
@@ -694,16 +754,16 @@ export function StockholmMap({
                     className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold"
                     style={{ backgroundColor: `${meta.color}20`, color: meta.color }}
                   >
-                    {meta.label}
+                    {getPoiCategoryLabel(poi.category, lang)}
                   </div>
                   {poi.address && (
                     <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                       {poi.address}
                     </div>
                   )}
-                  {(poi.openingHours || poi.typicalHours) && (
+                  {displayHours && (
                     <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                      <strong>Hours:</strong> {poi.openingHours ?? poi.typicalHours}
+                      <strong>{t('map.openingHours')}</strong> {displayHours}
                     </div>
                   )}
                   {poi.highlights && (
@@ -720,7 +780,7 @@ export function StockholmMap({
                         className="underline font-semibold"
                         style={{ color: 'var(--accent)' }}
                       >
-                        Website (EN)
+                        {t('map.website')}
                       </a>
                     )}
                     <a
@@ -761,7 +821,7 @@ export function StockholmMap({
                 className="underline font-medium"
                 style={{ color: 'var(--accent)' }}
               >
-                Open in Google Maps
+                {t('map.openInGoogleMaps')}
               </a>
             </div>
           </Popup>
@@ -783,17 +843,32 @@ export function StockholmMap({
                   <div className="font-semibold text-sm">{home.title}</div>
                   <div style={{ color: 'var(--text-muted)' }}>{home.address}</div>
                   <div className="flex items-center gap-2 font-semibold tabular-nums">
-                    <span>{commute.totalMinutes} min total</span>
-                    {home.rentSek && <span>• {home.rentSek.toLocaleString()} SEK</span>}
+                    <span>{t('shortlist.totalMin', { min: commute.totalMinutes })}</span>
+                    {home.rentSek && <span>• {home.rentSek.toLocaleString()} {t('filters.rentCurrency')}</span>}
                   </div>
                   <div className="text-[11px] space-y-0.5" style={{ color: 'var(--text-secondary)' }}>
                     {commute.isDirectWalk ? (
-                      <div>Direct walk to {office.name}: {commute.totalMinutes} min</div>
+                      <div>{t('shortlist.directWalk', { hub: office.name })} {commute.totalMinutes} min</div>
                     ) : (
                       <>
-                        <div>Home → {commute.originStation?.name}: {commute.walkToStationMinutes}m walk</div>
-                        <div>T-bana → {commute.destStation?.name}: {commute.trainMinutes}m</div>
-                        <div>{commute.destStation?.name} → Office: {commute.walkFromStationMinutes}m walk</div>
+                        <div>
+                          {t('compare.walkHomeToStation', {
+                            station: commute.originStation?.name ?? '',
+                            min: commute.walkToStationMinutes,
+                          })}
+                        </div>
+                        <div>
+                          {t('compare.trainToStation', {
+                            station: commute.destStation?.name ?? '',
+                            min: commute.trainMinutes,
+                          })}
+                        </div>
+                        <div>
+                          {t('compare.walkStationToOffice', {
+                            station: commute.destStation?.name ?? '',
+                            min: commute.walkFromStationMinutes,
+                          })}
+                        </div>
                       </>
                     )}
                   </div>
@@ -806,7 +881,7 @@ export function StockholmMap({
                         className="underline font-medium"
                         style={{ color: 'var(--accent)' }}
                       >
-                        Open {home.sourceSite}
+                        {t('map.openSite', { site: home.sourceSite })}
                       </a>
                     )}
                     <a
@@ -816,7 +891,7 @@ export function StockholmMap({
                       className="underline font-medium"
                       style={{ color: 'var(--accent)' }}
                     >
-                      Verify route
+                      {t('shortlist.verifyRoute')}
                     </a>
                   </div>
                 </div>

@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ExternalLink, X } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { TranslationKey } from '../i18n/translations';
 import { buildGoogleMapsTransitUrl, computeCommute } from '../lib/commute';
 import { findNeighborhoodForPoint } from '../lib/geo';
 import { findNearestPoi } from '../lib/overpass';
@@ -24,6 +26,8 @@ export function CompareModal({
   maxCommuteMinutes,
   pois,
 }: CompareModalProps) {
+  const { lang, localizeNeighborhood, t } = useLanguage();
+
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -59,9 +63,9 @@ export function CompareModal({
           >
             <div className="flex items-center justify-between gap-4 pb-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <div>
-                <h2 id="compare-modal-title" className="text-lg font-bold">Side-by-Side Home Comparison</h2>
+                <h2 id="compare-modal-title" className="text-lg font-bold">{t('compare.title')}</h2>
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Commute target: {maxCommuteMinutes} min to {office.name}
+                  {t('compare.subtitle', { min: maxCommuteMinutes, hub: office.name })}
                 </p>
               </div>
               <button
@@ -69,7 +73,7 @@ export function CompareModal({
                 onClick={onClose}
                 className="p-2 rounded-lg border cursor-pointer"
                 style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
-                aria-label="Close comparison"
+                aria-label={t('compare.close')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -80,7 +84,7 @@ export function CompareModal({
                 <thead>
                   <tr className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                     <th className="py-2.5 pr-4 font-semibold" style={{ color: 'var(--text-muted)' }}>
-                      Metric
+                      {t('compare.metric')}
                     </th>
                     {homes.map((h) => (
                       <th key={h.id} className="py-2.5 px-3 font-bold text-sm min-w-[190px]">
@@ -95,17 +99,19 @@ export function CompareModal({
                 <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                      Rent &amp; SEK/sqm
+                      {t('compare.rent')}
                     </td>
                     {homes.map((h) => {
                       const perSqm =
                         h.rentSek && h.sizeSqm ? Math.round(h.rentSek / h.sizeSqm) : null;
                       return (
                         <td key={h.id} className="py-2.5 px-3 tabular-nums font-semibold">
-                          {h.rentSek ? `${h.rentSek.toLocaleString()} SEK/mo` : '—'}
+                          {h.rentSek
+                            ? t('compare.rentPerMo', { rent: h.rentSek.toLocaleString() })
+                            : '—'}
                           {perSqm && (
                             <span className="block text-[11px] font-normal" style={{ color: 'var(--text-muted)' }}>
-                              {perSqm} SEK/sqm
+                              {t('compare.rentPerSqm', { perSqm })}
                             </span>
                           )}
                         </td>
@@ -114,21 +120,22 @@ export function CompareModal({
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                      Size &amp; Type
+                      {t('compare.size')}
                     </td>
                     {homes.map((h) => (
                       <td key={h.id} className="py-2.5 px-3 tabular-nums">
-                        {h.sizeSqm ? `${h.sizeSqm} sqm` : '—'}
-                        {h.rooms ? ` • ${h.rooms} rm` : ''}
+                        {h.sizeSqm ? t('compare.sqm', { sqm: h.sizeSqm }) : '—'}
+                        {h.rooms ? ` • ${t('compare.rooms', { rooms: h.rooms })}` : ''}
                         <span className="block text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                          {h.propertyType} ({h.contractType})
+                          {t(`shortlist.propertyType.${h.propertyType}` as TranslationKey)} (
+                          {t(`shortlist.contractType.${h.contractType}` as TranslationKey)})
                         </span>
                       </td>
                     ))}
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                      Total Commute
+                      {t('compare.commute')}
                     </td>
                     {homes.map((h) => {
                       const c = computeCommute(h, office, maxCommuteMinutes);
@@ -138,16 +145,31 @@ export function CompareModal({
                             className="font-bold"
                             style={{ color: c.withinLimit ? 'var(--sl-green)' : 'var(--warning)' }}
                           >
-                            {c.totalMinutes} min total
+                            {t('compare.totalMin', { min: c.totalMinutes })}
                           </span>
                           <div className="text-[11px] space-y-0.5 mt-0.5" style={{ color: 'var(--text-muted)' }}>
                             {c.isDirectWalk ? (
-                              <div>Direct walk to {office.name}</div>
+                              <div>{t('compare.directWalk', { hub: office.name })}</div>
                             ) : (
                               <>
-                                <div>Home → {c.originStation?.name}: {c.walkToStationMinutes}m walk</div>
-                                <div>T-bana → {c.destStation?.name}: {c.trainMinutes}m</div>
-                                <div>{c.destStation?.name} → Office: {c.walkFromStationMinutes}m walk</div>
+                                <div>
+                                  {t('compare.walkHomeToStation', {
+                                    station: c.originStation?.name ?? '',
+                                    min: c.walkToStationMinutes,
+                                  })}
+                                </div>
+                                <div>
+                                  {t('compare.trainToStation', {
+                                    station: c.destStation?.name ?? '',
+                                    min: c.trainMinutes,
+                                  })}
+                                </div>
+                                <div>
+                                  {t('compare.walkStationToOffice', {
+                                    station: c.destStation?.name ?? '',
+                                    min: c.walkFromStationMinutes,
+                                  })}
+                                </div>
                               </>
                             )}
                           </div>
@@ -157,7 +179,7 @@ export function CompareModal({
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                      Nearest ICA
+                      {t('compare.nearestIca')}
                     </td>
                     {homes.map((h) => {
                       const p = findNearestPoi(h, pois, 'ica');
@@ -170,7 +192,7 @@ export function CompareModal({
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                      Nearest Gym
+                      {t('compare.nearestGym')}
                     </td>
                     {homes.map((h) => {
                       const p = findNearestPoi(h, pois, 'gym');
@@ -183,7 +205,7 @@ export function CompareModal({
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                      Nearest Salon
+                      {t('compare.nearestSalon')}
                     </td>
                     {homes.map((h) => {
                       const p = findNearestPoi(h, pois, 'salon');
@@ -196,10 +218,11 @@ export function CompareModal({
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                      Area Safety
+                      {t('compare.safety')}
                     </td>
                     {homes.map((h) => {
-                      const hood = findNeighborhoodForPoint(h);
+                      const rawHood = findNeighborhoodForPoint(h);
+                      const hood = rawHood ? localizeNeighborhood(rawHood) : null;
                       return (
                         <td key={h.id} className="py-2.5 px-3">
                           {hood ? (
@@ -209,7 +232,7 @@ export function CompareModal({
                                 {hood.name}
                               </div>
                               <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                                <strong>Rationale:</strong> {hood.safetyNote}
+                                <strong>{t('compare.rationale')}</strong> {hood.safetyNote}
                               </p>
                               <div className="flex flex-wrap gap-2">
                                 {hood.citations.map((c) => (
@@ -228,25 +251,29 @@ export function CompareModal({
                             </div>
                           ) : (
                             <div className="space-y-1" style={{ color: 'var(--text-muted)' }}>
-                              <div>No curated guide</div>
+                              <div>{t('compare.noGuide')}</div>
                               <div className="flex gap-2">
                                 <a
-                                  href="https://translate.google.com/translate?sl=sv&tl=en&u=https%3A%2F%2Fpolisen.se%2Fom-polisen%2Fpolisens-arbete%2Futsatta-omraden%2F"
+                                  href={
+                                    lang === 'sv'
+                                      ? 'https://polisen.se/om-polisen/polisens-arbete/utsatta-omraden/'
+                                      : 'https://translate.google.com/translate?sl=sv&tl=en&u=https%3A%2F%2Fpolisen.se%2Fom-polisen%2Fpolisens-arbete%2Futsatta-omraden%2F'
+                                  }
                                   target="_blank"
                                   rel="noreferrer"
                                   className="underline"
                                   style={{ color: 'var(--accent)' }}
                                 >
-                                  Swedish Police (EN)
+                                  {lang === 'sv' ? 'Polisen' : 'Swedish Police (EN)'}
                                 </a>
                                 <a
-                                  href="https://bra.se/english"
+                                  href={lang === 'sv' ? 'https://bra.se/' : 'https://bra.se/english'}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="underline"
                                   style={{ color: 'var(--accent)' }}
                                 >
-                                  Brå (EN)
+                                  {lang === 'sv' ? 'Brå' : 'Brå (EN)'}
                                 </a>
                               </div>
                             </div>
@@ -257,11 +284,13 @@ export function CompareModal({
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                      Status &amp; Notes
+                      {t('compare.statusNotes')}
                     </td>
                     {homes.map((h) => (
                       <td key={h.id} className="py-2.5 px-3">
-                        <div className="font-semibold">{h.status}</div>
+                        <div className="font-semibold">
+                          {t(`shortlist.status.${h.status}` as TranslationKey)}
+                        </div>
                         <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                           {h.notes || '—'}
                         </div>
@@ -270,7 +299,7 @@ export function CompareModal({
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                      Links
+                      {t('compare.links')}
                     </td>
                     {homes.map((h) => (
                       <td key={h.id} className="py-2.5 px-3 space-x-3">

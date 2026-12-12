@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
-import type { DeviceModelProfile } from '../types';
+import type { DeviceModelProfile, Language } from '../types';
 
 type WorkerRequest =
   | { type: 'load'; profile: DeviceModelProfile }
-  | { type: 'generate'; id: string; question: string; context: string }
+  | { type: 'generate'; id: string; question: string; context: string; lang?: Language }
   | { type: 'unload' };
 
 let generatorPipeline: unknown = null;
@@ -128,15 +128,19 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         return kept.join('\n').trim();
       };
 
+      const isSv = msg.lang === 'sv';
       const messages = [
         {
           role: 'system',
-          content:
-            'You are the Stockholm Explorer assistant. Answer in 2-4 concise plain-language sentences using ONLY the Stockholm Facts provided below. Do not use raw markdown syntax. Never repeat items or generate numbered loops. Never invent stations, exits, or opening hours. If a detail is missing, say so briefly.',
+          content: isSv
+            ? 'Du är assistenten i Stockholm Explorer. Svara på naturlig svenska i 2-4 korta, tydliga meningar baserat ENDAST på Stockholmsfakta nedan. Använd inte rå markdown-syntax. Upprepa aldrig punkter eller skapa numrerade loopar. Hitta aldrig på stationer, utgångar eller öppettider. Om en detalj saknas, nämn det kort.'
+            : 'You are the Stockholm Explorer assistant. Answer in 2-4 concise plain-language sentences using ONLY the Stockholm Facts provided below. Do not use raw markdown syntax. Never repeat items or generate numbered loops. Never invent stations, exits, or opening hours. If a detail is missing, say so briefly.',
         },
         {
           role: 'user',
-          content: `Stockholm Facts:\n${msg.context}\n\nQuestion: ${msg.question}`,
+          content: isSv
+            ? `Stockholmsfakta:\n${msg.context}\n\nFråga: ${msg.question}`
+            : `Stockholm Facts:\n${msg.context}\n\nQuestion: ${msg.question}`,
         },
       ];
 
