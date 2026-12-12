@@ -38,17 +38,17 @@ describe('App integration', () => {
     });
   });
 
-  it('opens the 6-step Guided Tour and steps through it', async () => {
+  it('opens the 8-step Guided Tour and steps through it', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Guided Tour/i }));
-    expect(screen.getByText(/Step 1 of 6/i)).toBeInTheDocument();
+    expect(screen.getByText(/Step 1 of 8/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
-    expect(screen.getByText(/Step 2 of 6/i)).toBeInTheDocument();
+    expect(screen.getByText(/Step 2 of 8/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Skip/i }));
     await waitFor(() => {
-      expect(screen.queryByText(/Step 2 of 6/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Step 2 of 8/i)).not.toBeInTheDocument();
     });
   });
 

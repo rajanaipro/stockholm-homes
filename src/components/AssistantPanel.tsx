@@ -248,6 +248,7 @@ export function AssistantPanel({
           <motion.aside
             role="complementary"
             aria-labelledby="assistant-panel-title"
+            data-tour="assistant-panel"
             initial={{ opacity: 0, x: 28 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 28 }}

@@ -238,6 +238,7 @@ export function SuburbFilterBar({
     <div
       role="region"
       aria-label="Suburb filters"
+      data-tour="filter-bar"
       className="shrink-0 border-b px-3 py-1.5 flex items-center gap-2 overflow-x-auto whitespace-nowrap text-[10px] z-20"
       style={{
         backgroundColor: 'var(--bg-surface)',

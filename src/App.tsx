@@ -710,6 +710,7 @@ export default function App() {
             {/* Fixed Live Stockholm Weather Pill (click to expand/compress) */}
             {liveWeather && (
               <div
+                data-tour="weather-pill"
                 className="shrink-0 border-b px-3 py-1.5"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
@@ -1177,8 +1178,12 @@ export default function App() {
           stepIndex={tourStep}
           onNext={() => setTourStep((s) => s + 1)}
           onBack={() => setTourStep((s) => Math.max(0, s - 1))}
-          onClose={() => setTourOpen(false)}
+          onClose={() => {
+            setTourOpen(false);
+            setAssistantOpen(false);
+          }}
           onSelectTab={(tab) => setActiveTab(tab)}
+          onSetAssistantOpen={(open) => setAssistantOpen(open)}
         />
       </div>
     </MotionConfig>
