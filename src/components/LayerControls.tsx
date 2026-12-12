@@ -6,6 +6,7 @@ import {
   Castle,
   Clock,
   Crosshair,
+  Database,
   Dumbbell,
   Film,
   GraduationCap,
@@ -13,9 +14,11 @@ import {
   Layers,
   MapPin,
   Pill,
+  Plane,
+  RefreshCw,
   RotateCcw,
   Scissors,
-  ShieldCheck,
+  Ship,
   ShoppingBag,
   ShoppingBasket,
   ShoppingCart,
@@ -24,9 +27,12 @@ import {
   Store,
   TrainFront,
   TramFront,
+  Trash2,
   Trees,
   UtensilsCrossed,
 } from 'lucide-react';
+import type { CacheAllProgress } from '../lib/overpass';
+import type { DataCacheMeta } from '../lib/dataCache';
 import {
   POI_CATEGORY_META,
   PRIMARY_POI_CATEGORIES,
@@ -55,6 +61,8 @@ const POI_LUCIDE_ICON: Record<PoiCategory, React.ComponentType<{ className?: str
   train_station: TrainFront,
   tram_stop: TramFront,
   bus_stop: Bus,
+  airport: Plane,
+  ferry: Ship,
 };
 
 export interface LayerControlsProps {
@@ -72,6 +80,11 @@ export interface LayerControlsProps {
   isPickingOffice: boolean;
   poiStatus: 'idle' | 'loading' | 'ready';
   usedFallback: boolean;
+  dataCacheMeta?: DataCacheMeta | null;
+  isCachingAll?: boolean;
+  cacheProgress?: CacheAllProgress | null;
+  onCacheAllData?: () => void;
+  onClearDataCache?: () => void;
 }
 
 export function LayerControls({
@@ -89,6 +102,11 @@ export function LayerControls({
   isPickingOffice,
   poiStatus,
   usedFallback,
+  dataCacheMeta = null,
+  isCachingAll = false,
+  cacheProgress = null,
+  onCacheAllData,
+  onClearDataCache,
 }: LayerControlsProps) {
   return (
     <div className="space-y-5 p-4">
@@ -223,12 +241,12 @@ export function LayerControls({
             }}
           >
             <span className="flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Safety Areas
+              <Layers className="w-3.5 h-3.5" />
+              Suburb Zones
             </span>
           </button>
         </div>
-        <div className="flex items-center gap-3 pt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-1 rounded-full inline-block" style={{ backgroundColor: 'var(--sl-red)' }} />
             Red Line (T13/T14)
@@ -236,6 +254,10 @@ export function LayerControls({
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-1 rounded-full inline-block" style={{ backgroundColor: 'var(--sl-green)' }} />
             Green Line (T17–T19)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-1 rounded-full inline-block" style={{ backgroundColor: 'var(--sl-blue)' }} />
+            Blue Line (T10/T11)
           </span>
         </div>
       </section>
@@ -338,7 +360,7 @@ export function LayerControls({
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black bg-white border-2 shrink-0" style={{ borderColor: 'var(--sl-red)', color: 'var(--sl-red)' }}>
                 T
               </span>
-              <span><strong>Tunnelbana</strong> — Red &amp; Green metro lines</span>
+              <span><strong>Tunnelbana</strong> — Red, Green &amp; Blue metro lines</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white shrink-0" style={{ backgroundColor: '#BE185D' }}>
@@ -358,8 +380,90 @@ export function LayerControls({
               </span>
               <span><strong>Buss</strong> — SL buses &amp; blue bus hubs</span>
             </div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white shrink-0" style={{ backgroundColor: '#0D9488' }}>
+                F
+              </span>
+              <span><strong>Färja</strong> — SL commuter &amp; archipelago ferries</span>
+            </div>
           </div>
         </div>
+
+        {/* One-Time Local Data Cache */}
+        {onCacheAllData && (
+          <div
+            className="rounded-lg border p-2.5 space-y-2"
+            style={{
+              backgroundColor: 'var(--bg-muted)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
+                <Database className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                Local Stockholm Cache
+              </span>
+              {dataCacheMeta && (
+                <span className="text-[10px] font-semibold" style={{ color: 'var(--sl-green)' }}>
+                  {dataCacheMeta.totalPois.toLocaleString()} POIs saved
+                </span>
+              )}
+            </div>
+            <p className="text-[10px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+              {dataCacheMeta
+                ? `Cached ${dataCacheMeta.suburbsCount} suburbs, ${dataCacheMeta.stationsCount} metro stations (${dataCacheMeta.stationDetailsCount} guides) & ${dataCacheMeta.totalPois.toLocaleString()} POIs in browser storage.`
+                : 'Save all 22 POI categories, 46 suburbs & 100 stations locally once for fast lookups.'}
+            </p>
+            {isCachingAll && cacheProgress && (
+              <div className="space-y-1">
+                <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-surface)' }}>
+                  <div
+                    className="h-full transition-all duration-200"
+                    style={{
+                      width: `${Math.round((cacheProgress.completed / cacheProgress.total) * 100)}%`,
+                      backgroundColor: 'var(--accent)',
+                    }}
+                  />
+                </div>
+                <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  Caching {cacheProgress.completed}/{cacheProgress.total}: {POI_CATEGORY_META[cacheProgress.currentCategory].shortLabel}…
+                </div>
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isCachingAll}
+                onClick={onCacheAllData}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer disabled:opacity-50"
+                style={{ backgroundColor: 'var(--accent)' }}
+              >
+                <RefreshCw className={`w-3 h-3 ${isCachingAll ? 'animate-spin' : ''}`} />
+                {isCachingAll
+                  ? 'Caching…'
+                  : dataCacheMeta
+                    ? 'Refresh All Cached Data'
+                    : 'Cache All POIs & Details'}
+              </button>
+              {dataCacheMeta && onClearDataCache && !isCachingAll && (
+                <button
+                  type="button"
+                  onClick={onClearDataCache}
+                  aria-label="Clear cached Stockholm data"
+                  className="inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

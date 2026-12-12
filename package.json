@@ -10,10 +10,12 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "framer-motion": "^12.4.7",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.475.0",
     "lz-string": "^1.5.0",
+    "openmeteo": "^1.2.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-leaflet": "^5.0.0"

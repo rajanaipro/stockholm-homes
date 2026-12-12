@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { CENTRALEN_DESTINATION } from '../../data/metro';
+import { FALLBACK_POIS } from '../../data/fallbackPois';
+import { retrieveAssistantResponse } from '../assistantRetriever';
+
+const baseCtx = {
+  office: CENTRALEN_DESTINATION,
+  maxCommuteMinutes: 30,
+  pois: FALLBACK_POIS,
+  liveWeather: null,
+  selectedNeighborhoodIds: [],
+};
+
+describe('assistantRetriever', () => {
+  it('retrieves Hornstull station exits, platform, amenities, and syncs map/area card', () => {
+    const res = retrieveAssistantResponse('Hornstull station exits & amenities', baseCtx);
+
+    expect(res.matchedNeighborhoodId).toBe('hornstull');
+    expect(res.matchedStationId).toBe('hornstull');
+    expect(res.actions.focusNeighborhoodIds).toEqual(['hornstull']);
+    expect(res.actions.highlightNeighborhoodId).toBe('hornstull');
+    expect(res.instantAnswer).toContain('Hornstull');
+    expect(res.facts.some((f) => f.title.includes('Station: Hornstull'))).toBe(true);
+    expect(
+      res.facts
+        .flatMap((f) => f.items)
+        .some((item) => item.includes('Hornstull Galleria'))
+    ).toBe(true);
+  });
+
+  it('retrieves gyms near Alvik with typical opening hours and enables gym layer', () => {
+    const res = retrieveAssistantResponse('Gyms near Alvik & opening hours', baseCtx);
+
+    expect(res.matchedNeighborhoodId).toBe('alvik');
+    expect(res.actions.enablePoiCategories).toContain('gym');
+    expect(res.facts.some((f) => f.title.includes('Nearby POIs'))).toBe(true);
+    expect(
+      res.facts.flatMap((f) => f.items).some((item) => /Typical:/i.test(item))
+    ).toBe(true);
+  });
+
+  it('folds Swedish diacritics and retrieves Vasastan parks & annual events', () => {
+    const res = retrieveAssistantResponse('Vasastan parks and annual events', baseCtx);
+
+    expect(res.matchedNeighborhoodId).toBe('vasastan');
+    expect(res.instantAnswer).toMatch(/Vasaparken|Rörstrandsgatan/i);
+  });
+
+  it('inherits follow-up suburb context when no place name is repeated', () => {
+    const res = retrieveAssistantResponse('What gyms are nearby?', {
+      ...baseCtx,
+      lastNeighborhoodId: 'liljeholmen',
+    });
+
+    expect(res.matchedNeighborhoodId).toBe('liljeholmen');
+    expect(res.actions.enablePoiCategories).toContain('gym');
+  });
+
+  it('handles winter commute comparison across sheltered suburbs', () => {
+    const res = retrieveAssistantResponse('Best winter commute suburbs', baseCtx);
+
+    expect(res.actions.focusNeighborhoodIds?.length).toBeGreaterThanOrEqual(4);
+    expect(res.instantAnswer).toMatch(/underground|indoor/i);
+  });
+
+  it('lists nearby tram, bus, and neighboring metro stations when asked what other stations are in Alvik', () => {
+    const res = retrieveAssistantResponse('what other stations are in alvik?', baseCtx);
+
+    expect(res.matchedNeighborhoodId).toBe('alvik');
+    expect(res.actions.enablePoiCategories).toEqual(
+      expect.arrayContaining(['train_station', 'tram_stop', 'bus_stop'])
+    );
+    const transitSection = res.facts.find((f) => f.title.includes('Other Stations & Transit Stops'));
+    expect(transitSection).toBeDefined();
+    const joined = transitSection!.items.join(' | ');
+    expect(joined).toContain('Alvik Tram');
+    expect(joined).toContain('Alvik Bus Terminal');
+    expect(joined).toContain('Stora mossen');
+  });
+
+  it('answers "what are things to do in alvik?" with dining, culture, parks, and events instead of station exits', () => {
+    const res = retrieveAssistantResponse('what are things to do in alvik?', baseCtx);
+
+    expect(res.matchedNeighborhoodId).toBe('alvik');
+    expect(res.instantAnswer).toMatch(/Things to do in Alvik/i);
+    expect(res.instantAnswer).toMatch(/Sjöpaviljongen|Ulvsunda|Alviks strand/i);
+    expect(res.instantAnswer).not.toMatch(/covered-surface platform/i);
+    expect(res.facts[0].title).toBe('Suburb: Alvik (Green West)');
+    expect(res.actions.enablePoiCategories).toEqual(
+      expect.arrayContaining(['park', 'pub_restaurant', 'museum_historic'])
+    );
+  });
+
+  it('retrieves Blue Line suburb and station details (Sundbyberg)', () => {
+    const res = retrieveAssistantResponse('Sundbyberg station exits and parks', baseCtx);
+
+    expect(res.matchedNeighborhoodId).toBe('sundbyberg');
+    expect(res.matchedStationId).toBe('sundbybergs-centrum');
+    expect(res.instantAnswer).toContain('Sundbybergs centrum');
+    expect(res.instantAnswer).toContain('T10');
+  });
+
+  it('compares 3 named suburbs side by side and focuses them on the map', () => {
+    const res = retrieveAssistantResponse('compare Alvik, Sundbyberg, and Hornstull', baseCtx);
+
+    expect(res.actions.focusNeighborhoodIds).toHaveLength(3);
+    expect(res.actions.focusNeighborhoodIds).toEqual(
+      expect.arrayContaining(['alvik', 'sundbyberg', 'hornstull'])
+    );
+    expect(res.facts[0].title).toContain('Quick Comparison (3 suburbs)');
+    expect(res.instantAnswer).toContain('Comparing 3 suburbs:');
+  });
+
+  it('compares filtered suburbs and caps comparison at max 10 suburbs', () => {
+    const res = retrieveAssistantResponse('Compare these areas', {
+      ...baseCtx,
+      filteredNeighborhoodIds: [
+        'vasastan',
+        'kungsholmen',
+        'ostermalm',
+        'sodermalm',
+        'hornstull',
+        'alvik',
+        'liljeholmen',
+        'aspudden',
+        'sundbyberg',
+        'kista',
+        'farsta',
+        'blackeberg',
+      ],
+    });
+
+    expect(res.actions.focusNeighborhoodIds).toHaveLength(10);
+    expect(res.instantAnswer).toContain('top 10 of 12 areas');
+  });
+});

@@ -1,4 +1,4 @@
-# Stockholm Homes Explorer
+# Stockholm Explorer
 
 An interactive, open-source Stockholm relocation map built for finding rental apartments, houses, and townhouses within a 30-minute commute of **Centralen (T-Centralen)** — or any custom Stockholm workplace pin.
 

@@ -1,4 +1,4 @@
-import { BookOpen, Compass, Moon, Sun, Train } from 'lucide-react';
+import { BookOpen, Compass, Moon, Sparkles, Sun } from 'lucide-react';
 import type { ThemeMode } from '../types';
 
 export interface TopBarProps {
@@ -6,6 +6,9 @@ export interface TopBarProps {
   onToggleTheme: () => void;
   onStartTour: () => void;
   onOpenResources: () => void;
+  onToggleAssistant: () => void;
+  assistantOpen: boolean;
+  llmEnabled: boolean;
   shortlistCount: number;
 }
 
@@ -14,6 +17,9 @@ export function TopBar({
   onToggleTheme,
   onStartTour,
   onOpenResources,
+  onToggleAssistant,
+  assistantOpen,
+  llmEnabled,
   shortlistCount,
 }: TopBarProps) {
   return (
@@ -25,23 +31,44 @@ export function TopBar({
       }}
     >
       <div className="flex items-center gap-2.5 min-w-0">
-        <div
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
-          style={{ backgroundColor: 'var(--accent)' }}
-        >
-          <Train className="w-4 h-4" />
-        </div>
+        <img
+          src="./favicon.svg"
+          alt="Stockholm Explorer logo"
+          className="w-8 h-8 rounded-lg shrink-0 shadow-xs"
+        />
         <div className="min-w-0">
           <h1 className="text-sm sm:text-base font-extrabold tracking-tight truncate">
-            Stockholm Homes Explorer
+            Stockholm Explorer
           </h1>
           <p className="text-[11px] truncate hidden sm:block" style={{ color: 'var(--text-muted)' }}>
-            Red &amp; Green Metro • 30-Min Commute • Safety &amp; Daily Essentials
+            Stockholm explorer to residents, expats and visitors.
           </p>
         </div>
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={onToggleAssistant}
+          aria-pressed={assistantOpen}
+          className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 min-h-[38px] text-xs font-semibold transition-colors cursor-pointer"
+          style={{
+            backgroundColor: assistantOpen ? 'var(--accent)' : 'var(--bg-muted)',
+            borderColor: assistantOpen ? 'var(--accent)' : 'var(--border-subtle)',
+            color: assistantOpen ? '#ffffff' : 'var(--text-primary)',
+          }}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Ask AI</span>
+          {llmEnabled && (
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ backgroundColor: assistantOpen ? '#ffffff' : 'var(--sl-green)' }}
+              title="Local AI Enabled"
+            />
+          )}
+        </button>
+
         <button
           type="button"
           onClick={onStartTour}

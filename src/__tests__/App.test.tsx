@@ -61,7 +61,7 @@ describe('App integration', () => {
     expect(screen.getByText('Samtrygg')).toBeInTheDocument();
     expect(screen.getByText(/Bostadsförmedlingen i Stockholm/i)).toBeInTheDocument();
     expect(screen.getByText(/Trygghetsmätningen/i)).toBeInTheDocument();
-    expect(screen.getByRole('separator', { name: /Resize rental sites panel/i })).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: /Resize right panel/i })).toBeInTheDocument();
   });
 
   it('shows non-destructive ShareBanner when opening a valid #share= link', async () => {

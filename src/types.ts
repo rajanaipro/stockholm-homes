@@ -17,7 +17,7 @@ export interface OfficeLocation extends LatLng {
   isDefault?: boolean;
 }
 
-export type MetroLineColor = 'red' | 'green';
+export type MetroLineColor = 'red' | 'green' | 'blue';
 
 export interface MetroStation extends LatLng {
   id: string;
@@ -57,6 +57,46 @@ export interface CatchZone {
 }
 
 export type SafetyTier = 'high' | 'above-average' | 'mixed';
+export type WeatherCommuteTier = 'sheltered' | 'moderate' | 'exposed';
+
+export interface WeatherCommuteInfo {
+  tier: WeatherCommuteTier;
+  stationShelter: 'Underground' | 'Open-Air' | 'Mixed';
+  label: string;
+  tip: string;
+}
+
+export interface LiveWeatherHourPoint {
+  timeLabel: string;
+  tempC: number;
+  precipProbPct: number;
+  precipitationMm: number;
+}
+
+export interface LiveStockholmWeather {
+  temperatureC: number;
+  feelsLikeC: number;
+  windKmh: number;
+  precipitationMm: number;
+  weatherCode: number;
+  conditionLabel: string;
+  advisory: string;
+  extraWalkMinutes: number;
+  severity: 'mild' | 'caution' | 'harsh';
+  rainMm?: number;
+  windGustsKmh?: number;
+  tempMaxC?: number;
+  tempMinC?: number;
+  sunrise?: string;
+  sunset?: string;
+  daylightHours?: number;
+  sunshineHours?: number;
+  uvIndexMax?: number;
+  precipProbMaxPct?: number;
+  snowDepthCm?: number;
+  visibilityKm?: number;
+  nextHours?: LiveWeatherHourPoint[];
+}
 
 export interface CitationLink {
   label: string;
@@ -67,16 +107,18 @@ export interface Neighborhood {
   id: string;
   name: string;
   municipality: string;
-  corridor: 'Inner City' | 'Red South' | 'Red North' | 'Green West' | 'Green South';
+  corridor: 'Inner City' | 'Red South' | 'Red North' | 'Green West' | 'Green South' | 'Blue Line';
   center: LatLng;
   /** GeoJSON-like polygon ring of [lat, lng] pairs for Leaflet and point-in-polygon */
   polygon: [number, number][];
   safetyTier: SafetyTier;
   safetyLabel: string;
   safetyNote: string;
+  weatherCommute: WeatherCommuteInfo;
   vibe: string;
   entertainmentAndDining: string;
   cultureAndHistory: string;
+  shopping: string;
   rentRangeSek: string;
   servingStations: string[];
   searchAreaQuery: string;
@@ -103,7 +145,9 @@ export type PoiCategory =
   | 'museum_historic'
   | 'train_station'
   | 'tram_stop'
-  | 'bus_stop';
+  | 'bus_stop'
+  | 'airport'
+  | 'ferry';
 
 export interface PoiItem extends LatLng {
   id: string;
@@ -113,7 +157,63 @@ export interface PoiItem extends LatLng {
   osmType?: 'node' | 'way' | 'relation';
   address?: string;
   website?: string;
+  openingHours?: string;
+  typicalHours?: string;
+  highlights?: string;
   source: 'osm' | 'fallback';
+}
+
+export type StationPlatformType = 'underground' | 'open-air' | 'covered-surface' | 'mixed';
+
+export interface StationDetail {
+  stationId: string;
+  platformType: StationPlatformType;
+  entrances: string[];
+  accessibility: string;
+  amenities: string[];
+  transfers: string[];
+  artOrHighlight: string;
+}
+
+export interface NeighborhoodExtra {
+  parksAndNature: string[];
+  annualEvents: string[];
+  localTips: string[];
+}
+
+export interface DeviceModelProfile {
+  tier: 'compact' | 'standard';
+  modelId: string;
+  label: string;
+  sizeLabel: string;
+  dtype: 'q4';
+  preferWebGpu: boolean;
+}
+
+export type LlmStatus = 'disabled' | 'downloading' | 'ready' | 'error';
+
+export interface AssistantAction {
+  focusNeighborhoodIds?: string[];
+  flyTo?: { lat: number; lng: number; zoom?: number };
+  enablePoiCategories?: PoiCategory[];
+  highlightNeighborhoodId?: string;
+  summaryLabels: string[];
+}
+
+export interface AssistantFactSection {
+  title: string;
+  items: string[];
+  links?: CitationLink[];
+}
+
+export interface AssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  mode?: 'instant' | 'ai';
+  isStreaming?: boolean;
+  facts?: AssistantFactSection[];
+  actions?: AssistantAction;
 }
 
 export type PropertyType = 'Apartment' | 'House' | 'Townhouse';

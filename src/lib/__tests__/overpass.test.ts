@@ -44,9 +44,11 @@ describe('POI classification, Overpass loader, and fallback', () => {
     expect(res.pois.some((p) => p.category === 'salon')).toBe(true);
   });
 
-  it('FALLBACK_POIS covers all 20 POI categories including separate train, tram, and bus layers', () => {
+  it('FALLBACK_POIS covers all 22 POI categories including airport, ferry, train, tram, and bus layers', () => {
     const categories = new Set(FALLBACK_POIS.map((p) => p.category));
-    expect(categories.size).toBe(20);
+    expect(categories.size).toBe(22);
+    expect(categories.has('airport')).toBe(true);
+    expect(categories.has('ferry')).toBe(true);
     expect(categories.has('university')).toBe(true);
     expect(categories.has('office_complex')).toBe(true);
     expect(categories.has('museum_historic')).toBe(true);

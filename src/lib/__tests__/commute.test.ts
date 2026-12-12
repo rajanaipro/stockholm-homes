@@ -5,6 +5,7 @@ import {
   computeCommute,
   computeStationCatchZones,
   estimateWalkMinutes,
+  findShortestMetroPath,
   haversineKm,
 } from '../commute';
 import type { OfficeLocation } from '../../types';
@@ -70,5 +71,13 @@ describe('commute engine', () => {
     const url = buildGoogleMapsTransitUrl({ lat: 59.3108, lng: 18.023 }, CENTRALEN_DESTINATION);
     expect(url).toContain('https://www.google.com/maps/dir/?api=1');
     expect(url).toContain('travelmode=transit');
+  });
+
+  it('computes Blue Line commute from Sundbybergs centrum to T-Centralen', () => {
+    const path = findShortestMetroPath('sundbybergs-centrum', 't-centralen');
+    expect(path).not.toBeNull();
+    expect(path?.usedLines).toContain('blue');
+    expect(path?.minutes).toBeGreaterThanOrEqual(10);
+    expect(path?.minutes).toBeLessThanOrEqual(16);
   });
 });

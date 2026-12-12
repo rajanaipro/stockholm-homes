@@ -1,5 +1,16 @@
 import { FALLBACK_POIS } from '../data/fallbackPois';
+import { METRO_STATIONS } from '../data/metro';
+import { NEIGHBORHOODS } from '../data/neighborhoods';
+import { STATION_DETAILS } from '../data/stationDetails';
 import { haversineKm } from './commute';
+import {
+  ALL_POI_CATEGORIES,
+  type DataCacheMeta,
+  loadCachedCategoryPois,
+  saveCachedCategoryPois,
+  saveCacheMeta,
+} from './dataCache';
+import { fetchStockholmWeather } from './weather';
 import type { LatLng, PoiCategory, PoiItem } from '../types';
 
 export interface PoiCategoryMeta {
@@ -30,6 +41,8 @@ export const POI_CATEGORY_META: Record<PoiCategory, PoiCategoryMeta> = {
   train_station: { label: 'Commuter Train Stations (J)', shortLabel: 'Trains (J)', group: 'primary', color: '#BE185D' },
   tram_stop: { label: 'Tram & Tvärbanan Stops (L)', shortLabel: 'Trams (L)', group: 'primary', color: '#D97706' },
   bus_stop: { label: 'SL Bus Stops & Hubs (B)', shortLabel: 'Buses (B)', group: 'primary', color: '#0284C7' },
+  airport: { label: 'Airports & Express Hubs', shortLabel: 'Airports', group: 'primary', color: '#0369A1' },
+  ferry: { label: 'Ferries & Boat Piers (F)', shortLabel: 'Ferries (F)', group: 'primary', color: '#0D9488' },
 };
 
 export const PRIMARY_POI_CATEGORIES: PoiCategory[] = [
@@ -41,6 +54,8 @@ export const PRIMARY_POI_CATEGORIES: PoiCategory[] = [
   'train_station',
   'tram_stop',
   'bus_stop',
+  'airport',
+  'ferry',
 ];
 export const SECONDARY_POI_CATEGORIES: PoiCategory[] = [
   'park',
@@ -190,6 +205,12 @@ export function classifyOsmElement(tags: Record<string, string>): PoiCategory | 
   if (tags.highway === 'bus_stop' || tags.amenity === 'bus_station') {
     return 'bus_stop';
   }
+  if (tags.aeroway === 'aerodrome' || tags.aeroway === 'terminal') {
+    return 'airport';
+  }
+  if (amenity === 'ferry_terminal') {
+    return 'ferry';
+  }
 
   return null;
 }
@@ -239,6 +260,10 @@ export function buildCategoryOverpassQuery(category: PoiCategory): string {
       return `[out:json][timeout:12];(nwr["railway"="tram_stop"]["name"](${STOCKHOLM_BBOX}););out center 200;`;
     case 'bus_stop':
       return `[out:json][timeout:15];(nwr["amenity"="bus_station"]["name"](${STOCKHOLM_BBOX});node["highway"="bus_stop"]["name"](${STOCKHOLM_BBOX}););out center 400;`;
+    case 'airport':
+      return `[out:json][timeout:12];(nwr["aeroway"~"aerodrome|terminal"]["name"](59.22,17.75,59.70,18.20););out center 40;`;
+    case 'ferry':
+      return `[out:json][timeout:12];(nwr["amenity"="ferry_terminal"]["name"](${STOCKHOLM_BBOX}););out center 120;`;
   }
 }
 
@@ -257,16 +282,61 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
+export function getTypicalHoursForPoi(
+  poi: Pick<PoiItem, 'category' | 'name'>
+): string | undefined {
+  const n = poi.name.toLowerCase();
+  if (poi.category === 'ica' || poi.category === 'hemkop' || poi.category === 'coop' || poi.category === 'other_grocer') {
+    if (n.includes('maxi') || n.includes('kvantum')) {
+      return 'Typical: Daily 07:00–22:00 or 23:00 (verify via link)';
+    }
+    return 'Typical: Daily 07:00–22:00 (verify via link)';
+  }
+  if (poi.category === 'gym') {
+    if (n.includes('fitness24seven')) return 'Typical: Open 24/7 with member keycard';
+    if (n.includes('sats') || n.includes('nordic wellness') || n.includes('friskis')) {
+      return 'Typical: Mon–Fri 06:00–22:00, Sat–Sun 08:00–20:00';
+    }
+    return 'Typical: Mon–Fri 06:30–22:00, Sat–Sun 08:00–20:00';
+  }
+  if (poi.category === 'mall') return 'Typical: Mon–Fri 10:00–20:00, Sat–Sun 10:00–18:00';
+  if (poi.category === 'pharmacy') return 'Typical: Mon–Fri 09:00–19:00, Sat 10:00–16:00';
+  if (poi.category === 'library') return 'Typical: Mon–Thu 10:00–19:00, Fri–Sat 10:00–16:00';
+  if (poi.category === 'museum_historic') return 'Typical: Tue–Sun 11:00–17:00 (many closed Mon)';
+  if (poi.category === 'salon') return 'Typical: Mon–Fri 09:00–18:00, Sat 10:00–15:00';
+  if (poi.category === 'pub_restaurant') return 'Typical: Daily 11:30–23:00 (pubs later Fri–Sat)';
+  if (poi.category === 'cinema') return 'Typical: Daily 13:00–22:30 (showtime-dependent)';
+  if (poi.category === 'clinic') return 'Typical: Mon–Fri 08:00–17:00 (1177/booking)';
+  if (poi.category === 'airport') return 'Typical: 24/7 airport & express transfers (check flight/SL schedule)';
+  if (poi.category === 'ferry') return 'Typical: Daily 06:30–22:00 (SL boat lines 80/82/89)';
+  return undefined;
+}
+
+function enrichPoi(poi: PoiItem): PoiItem {
+  if (poi.openingHours) return poi;
+  const typicalHours = poi.typicalHours ?? getTypicalHoursForPoi(poi);
+  return typicalHours ? { ...poi, typicalHours } : poi;
+}
+
 async function fetchSingleCategory(
   category: PoiCategory,
-  fetcher: typeof fetch
+  fetcher: typeof fetch,
+  bypassPersistentCache = false
 ): Promise<{ items: PoiItem[]; usedFallback: boolean }> {
-  const cached = categoryCache.get(category);
-  if (cached) {
-    return { items: cached, usedFallback: false };
+  if (!bypassPersistentCache) {
+    const cached = categoryCache.get(category);
+    if (cached) {
+      return { items: cached, usedFallback: false };
+    }
+
+    const persisted = await loadCachedCategoryPois(category);
+    if (persisted && persisted.length > 0) {
+      categoryCache.set(category, persisted);
+      return { items: persisted, usedFallback: false };
+    }
   }
 
-  const fallbackForCat = FALLBACK_POIS.filter((p) => p.category === category);
+  const fallbackForCat = FALLBACK_POIS.filter((p) => p.category === category).map(enrichPoi);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 9000);
 
@@ -297,18 +367,24 @@ async function fetchSingleCategory(
         .filter(Boolean)
         .join(' ');
       const website = safePoiHttpUrl(el.tags.website || el.tags['contact:website']);
-      live.push({
-        id: `osm-${el.type}-${el.id}`,
-        name,
-        category,
-        lat,
-        lng,
-        osmId: String(el.id),
-        osmType: el.type,
-        address: address || undefined,
-        website,
-        source: 'osm',
-      });
+      const openingHours = el.tags.opening_hours?.trim() || undefined;
+      const highlights = el.tags.description?.trim() || undefined;
+      live.push(
+        enrichPoi({
+          id: `osm-${el.type}-${el.id}`,
+          name,
+          category,
+          lat,
+          lng,
+          osmId: String(el.id),
+          osmType: el.type,
+          address: address || undefined,
+          website,
+          openingHours,
+          highlights,
+          source: 'osm',
+        })
+      );
     }
 
     if (live.length === 0) {
@@ -324,6 +400,7 @@ async function fetchSingleCategory(
     }
 
     categoryCache.set(category, merged);
+    await saveCachedCategoryPois(category, merged);
     return { items: merged, usedFallback: false };
   } catch {
     // Do not permanently cache transient Overpass 429/network errors
@@ -331,6 +408,56 @@ async function fetchSingleCategory(
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export interface CacheAllProgress {
+  completed: number;
+  total: number;
+  currentCategory: PoiCategory;
+}
+
+export async function cacheAllStockholmData(
+  onProgress?: (progress: CacheAllProgress) => void,
+  fetcher: typeof fetch = fetch
+): Promise<DataCacheMeta> {
+  const total = ALL_POI_CATEGORIES.length;
+  let completed = 0;
+  let totalPois = 0;
+
+  // Pace in batches of 2 with a brief pause to respect Overpass API rate limits
+  for (let i = 0; i < total; i += 2) {
+    const batch = ALL_POI_CATEGORIES.slice(i, i + 2);
+    const results = await Promise.all(
+      batch.map(async (cat) => {
+        const res = await fetchSingleCategory(cat, fetcher, true);
+        await saveCachedCategoryPois(cat, res.items);
+        categoryCache.set(cat, res.items);
+        return { cat, items: res.items };
+      })
+    );
+    for (const r of results) {
+      completed++;
+      totalPois += r.items.length;
+      onProgress?.({ completed, total, currentCategory: r.cat });
+    }
+    if (i + 2 < total) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+
+  await fetchStockholmWeather();
+
+  const meta: DataCacheMeta = {
+    cachedAt: new Date().toISOString(),
+    categoriesCached: total,
+    totalCategories: total,
+    totalPois,
+    suburbsCount: NEIGHBORHOODS.length,
+    stationsCount: METRO_STATIONS.length,
+    stationDetailsCount: Object.keys(STATION_DETAILS).length,
+  };
+  await saveCacheMeta(meta);
+  return meta;
 }
 
 export async function fetchPoisWithFallback(

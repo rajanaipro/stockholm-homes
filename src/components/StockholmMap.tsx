@@ -13,11 +13,13 @@ import {
   useMapEvents,
 } from 'react-leaflet';
 import {
+  BLUE_LINE_BRANCHES,
   GREEN_LINE_BRANCHES,
   METRO_STATION_MAP,
   METRO_STATIONS,
   RED_LINE_BRANCHES,
 } from '../data/metro';
+import { getStationDetail } from '../data/stationDetails';
 import {
   buildQasaAreaUrl,
   buildSamtryggAreaUrl,
@@ -37,6 +39,7 @@ import {
   getPoiWebsiteUrl,
   POI_CATEGORY_META,
 } from '../lib/overpass';
+import type { LineFilter } from '../lib/areaFilters';
 import { getMetroStationIcon, getPoiMarkerIcon } from '../lib/poiIcons';
 import { sanitizeHttpUrl } from '../lib/shortlist';
 import type {
@@ -130,12 +133,16 @@ export interface StockholmMapProps {
   homes: SavedHome[];
   selectedHomeId: string | null;
   selectedNeighborhoodIds: string[];
+  filteredNeighborhoodIds?: string[];
+  hasActiveSuburbFilter?: boolean;
+  activeLineFilter?: LineFilter;
   flyToTarget: LatLng | null;
   pickMode: 'none' | 'home' | 'office';
   onMapPick: (coords: LatLng) => void;
   onSelectHome: (id: string) => void;
   onToggleNeighborhood: (hood: Neighborhood) => void;
   onClearSelectedNeighborhoods: () => void;
+  onResetSuburbFilters?: () => void;
 }
 
 function safetyColor(tier: Neighborhood['safetyTier']): string {
@@ -157,12 +164,16 @@ export function StockholmMap({
   homes,
   selectedHomeId,
   selectedNeighborhoodIds,
+  filteredNeighborhoodIds,
+  hasActiveSuburbFilter = false,
+  activeLineFilter = 'all',
   flyToTarget,
   pickMode,
   onMapPick,
   onSelectHome,
   onToggleNeighborhood,
   onClearSelectedNeighborhoods,
+  onResetSuburbFilters,
 }: StockholmMapProps) {
   const catchZones = useMemo(
     () => computeStationCatchZones(office, maxCommuteMinutes),
@@ -196,40 +207,71 @@ export function StockholmMap({
     []
   );
 
+  const bluePolylines = useMemo(
+    () =>
+      BLUE_LINE_BRANCHES.map((branch) =>
+        branch
+          .map((id) => METRO_STATION_MAP[id])
+          .filter(Boolean)
+          .map((s) => [s.lat, s.lng] as [number, number])
+      ),
+    []
+  );
+
   const selectedNeighborhoods = useMemo(
     () => NEIGHBORHOODS.filter((h) => selectedNeighborhoodIds.includes(h.id)),
     [selectedNeighborhoodIds]
   );
 
-  const visibleNeighborhoods = useMemo(
-    () => (selectedNeighborhoods.length > 0 ? selectedNeighborhoods : NEIGHBORHOODS),
-    [selectedNeighborhoods]
-  );
+  const filteredNeighborhoods = useMemo(() => {
+    if (!hasActiveSuburbFilter) return NEIGHBORHOODS;
+    const allowed = new Set(filteredNeighborhoodIds ?? []);
+    return NEIGHBORHOODS.filter((h) => allowed.has(h.id));
+  }, [hasActiveSuburbFilter, filteredNeighborhoodIds]);
+
+  const activeFocusNeighborhoods = useMemo(() => {
+    if (selectedNeighborhoods.length > 0) return selectedNeighborhoods;
+    if (hasActiveSuburbFilter) return filteredNeighborhoods;
+    return [];
+  }, [selectedNeighborhoods, hasActiveSuburbFilter, filteredNeighborhoods]);
+
+  const visibleNeighborhoods = useMemo(() => {
+    if (selectedNeighborhoods.length > 0) return selectedNeighborhoods;
+    if (hasActiveSuburbFilter) return filteredNeighborhoods;
+    return NEIGHBORHOODS;
+  }, [selectedNeighborhoods, hasActiveSuburbFilter, filteredNeighborhoods]);
 
   const visibleCatchZones = useMemo(() => {
-    if (selectedNeighborhoods.length === 0) return catchZones;
+    let zones = catchZones;
+    if (activeLineFilter !== 'all') {
+      zones = zones.filter((z) => z.station.lines.includes(activeLineFilter));
+    }
+    if (activeFocusNeighborhoods.length === 0 && !hasActiveSuburbFilter) return zones;
     const allowedStationNames = new Set(
-      selectedNeighborhoods.flatMap((h) => h.servingStations.map((s) => s.toLowerCase()))
+      activeFocusNeighborhoods.flatMap((h) => h.servingStations.map((s) => s.toLowerCase()))
     );
-    return catchZones.filter(
+    return zones.filter(
       (z) =>
         allowedStationNames.has(z.station.name.toLowerCase()) ||
-        selectedNeighborhoods.some(
+        activeFocusNeighborhoods.some(
           (h) => pointInPolygon(z.station, h.polygon) || haversineKm(z.station, h.center) <= 1.0
         )
     );
-  }, [catchZones, selectedNeighborhoods]);
+  }, [catchZones, activeLineFilter, activeFocusNeighborhoods, hasActiveSuburbFilter]);
 
   const isTransitCategory = (cat: PoiCategory) =>
-    cat === 'train_station' || cat === 'tram_stop' || cat === 'bus_stop';
+    cat === 'train_station' || cat === 'tram_stop' || cat === 'bus_stop' || cat === 'ferry';
 
   const visiblePois = useMemo(() => {
     const activeSet = new Set(activeCategories);
-    if (selectedNeighborhoods.length === 0) {
+    if (activeFocusNeighborhoods.length === 0 && !hasActiveSuburbFilter) {
       return pois.filter((p) => activeSet.has(p.category));
     }
+    if (activeFocusNeighborhoods.length === 0) {
+      return [];
+    }
 
-    // When areas are selected, always include train, tram, and bus stops inside/near selected areas prominently
+    // When areas are selected or filtered, include transit stops inside/near active areas prominently
     const pool: PoiItem[] = pois.filter(
       (p) => activeSet.has(p.category) || isTransitCategory(p.category)
     );
@@ -243,11 +285,11 @@ export function StockholmMap({
     }
 
     return pool.filter((p) =>
-      selectedNeighborhoods.some(
+      activeFocusNeighborhoods.some(
         (h) => pointInPolygon(p, h.polygon) || haversineKm(p, h.center) <= 1.2
       )
     );
-  }, [pois, activeCategories, selectedNeighborhoods]);
+  }, [pois, activeCategories, activeFocusNeighborhoods, hasActiveSuburbFilter]);
 
   return (
     <div className="relative w-full h-full" data-tour="map-canvas">
@@ -266,7 +308,7 @@ export function StockholmMap({
         </div>
       )}
 
-      {selectedNeighborhoodIds.length > 0 && pickMode === 'none' && (
+      {(selectedNeighborhoodIds.length > 0 || hasActiveSuburbFilter) && pickMode === 'none' && (
         <div
           className="absolute top-3 right-3 z-[1000] flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold shadow-md border"
           style={{
@@ -276,17 +318,31 @@ export function StockholmMap({
           }}
         >
           <span>
-            {selectedNeighborhoodIds.length}{' '}
-            {selectedNeighborhoodIds.length === 1 ? 'area' : 'areas'} focused
+            {selectedNeighborhoodIds.length > 0
+              ? `${selectedNeighborhoodIds.length} ${selectedNeighborhoodIds.length === 1 ? 'area' : 'areas'} focused`
+              : `${visibleNeighborhoods.length} ${visibleNeighborhoods.length === 1 ? 'area' : 'areas'} filtered`}
           </span>
-          <button
-            type="button"
-            onClick={onClearSelectedNeighborhoods}
-            className="underline cursor-pointer"
-            style={{ color: 'var(--accent)' }}
-          >
-            Show all
-          </button>
+          {selectedNeighborhoodIds.length > 0 ? (
+            <button
+              type="button"
+              onClick={onClearSelectedNeighborhoods}
+              className="underline cursor-pointer"
+              style={{ color: 'var(--accent)' }}
+            >
+              Show all
+            </button>
+          ) : (
+            onResetSuburbFilters && (
+              <button
+                type="button"
+                onClick={onResetSuburbFilters}
+                className="underline cursor-pointer"
+                style={{ color: 'var(--accent)' }}
+              >
+                Reset filters
+              </button>
+            )
+          )}
         </div>
       )}
 
@@ -303,10 +359,10 @@ export function StockholmMap({
 
         <MapClickHandler pickMode={pickMode} onMapPick={onMapPick} />
         <MapFlyTo target={flyToTarget} />
-        <MapBoundsFit selectedHoods={selectedNeighborhoods} />
+        <MapBoundsFit selectedHoods={activeFocusNeighborhoods} />
         <MapResizeSync />
 
-        {/* Neighborhood Safety Polygons (only selected areas when focused) */}
+        {/* Suburb Zone Contours (scoped to selected or filtered areas when active) */}
         {showNeighborhoods &&
           visibleNeighborhoods.map((hood) => {
             const color = safetyColor(hood.safetyTier);
@@ -318,10 +374,10 @@ export function StockholmMap({
                 positions={hood.polygon}
                 pathOptions={{
                   color,
-                  weight: isSelected ? 2.8 : 1.2,
+                  weight: isSelected ? 2.8 : hasActiveSuburbFilter ? 2.2 : 1.2,
                   opacity: 0.9,
                   fillColor: color,
-                  fillOpacity: isSelected ? 0.24 : 0.1,
+                  fillOpacity: isSelected ? 0.24 : hasActiveSuburbFilter ? 0.2 : 0.1,
                 }}
                 eventHandlers={{
                   click: () => onToggleNeighborhood(hood),
@@ -335,16 +391,23 @@ export function StockholmMap({
                   <div className="space-y-1.5 min-w-[230px] text-xs">
                     <div className="font-bold text-sm">{hood.name}</div>
                     <div className="font-semibold" style={{ color }}>
-                      Safety: {hood.safetyLabel}
+                      {hood.safetyLabel}
                     </div>
                     <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                      <strong>Rationale:</strong> {hood.safetyNote}
+                      {hood.safetyNote}
+                    </p>
+                    <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                      <strong>Winter commute ({hood.weatherCommute.label}):</strong>{' '}
+                      {hood.weatherCommute.tip}
                     </p>
                     <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
                       <strong>Dining &amp; Entertainment:</strong> {hood.entertainmentAndDining}
                     </p>
                     <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                      <strong>Museums &amp; History:</strong> {hood.cultureAndHistory}
+                      <strong>Culture:</strong> {hood.cultureAndHistory}
+                    </p>
+                    <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                      <strong>Shopping:</strong> {hood.shopping}
                     </p>
                     {areaPoiSummary.length > 0 && (
                       <div className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
@@ -355,19 +418,49 @@ export function StockholmMap({
                     <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                       Typical rent: {hood.rentRangeSek}
                     </div>
-                    <div className="flex flex-wrap gap-2 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                      {hood.citations.map((c) => (
+                    <div className="space-y-1 pt-1.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
+                          Rentals:
+                        </span>
                         <a
-                          key={c.url}
-                          href={c.url}
+                          href={buildQasaAreaUrl(hood.searchAreaQuery, minRentSek, maxRentSek)}
                           target="_blank"
                           rel="noreferrer"
-                          className="underline text-[11px] font-medium"
+                          className="underline font-semibold"
                           style={{ color: 'var(--accent)' }}
                         >
-                          {c.label}
+                          Qasa
                         </a>
-                      ))}
+                        <a
+                          href={buildSamtryggAreaUrl(hood.searchAreaQuery, hood.center)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline font-semibold"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          Samtrygg
+                        </a>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
+                          Sources:
+                        </span>
+                        {hood.citations
+                          .filter((c) => !c.url.includes('qasa.se'))
+                          .map((c) => (
+                            <a
+                              key={c.url}
+                              href={c.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {c.label.split('—')[0].trim()}
+                            </a>
+                          ))}
+                      </div>
                     </div>
                   </div>
                 </Popup>
@@ -392,44 +485,85 @@ export function StockholmMap({
             />
           ))}
 
-        {/* Red & Green Metro Lines */}
+        {/* Red, Green & Blue Metro Lines (dimmed if another line is filtered) */}
         {redPolylines.map((coords, i) => (
           <Polyline
             key={`red-branch-${i}`}
             positions={coords}
-            pathOptions={{ color: '#D71D24', weight: 4.5, opacity: 0.9 }}
+            pathOptions={{
+              color: '#D71D24',
+              weight: activeLineFilter === 'red' ? 5.5 : activeLineFilter === 'all' ? 4.5 : 2.5,
+              opacity: activeLineFilter === 'all' || activeLineFilter === 'red' ? 0.92 : 0.18,
+            }}
           />
         ))}
         {greenPolylines.map((coords, i) => (
           <Polyline
             key={`green-branch-${i}`}
             positions={coords}
-            pathOptions={{ color: '#179D4D', weight: 4.5, opacity: 0.9 }}
+            pathOptions={{
+              color: '#179D4D',
+              weight: activeLineFilter === 'green' ? 5.5 : activeLineFilter === 'all' ? 4.5 : 2.5,
+              opacity: activeLineFilter === 'all' || activeLineFilter === 'green' ? 0.92 : 0.18,
+            }}
+          />
+        ))}
+        {bluePolylines.map((coords, i) => (
+          <Polyline
+            key={`blue-branch-${i}`}
+            positions={coords}
+            pathOptions={{
+              color: '#0079C2',
+              weight: activeLineFilter === 'blue' ? 5.5 : activeLineFilter === 'all' ? 4.5 : 2.5,
+              opacity: activeLineFilter === 'all' || activeLineFilter === 'blue' ? 0.92 : 0.18,
+            }}
           />
         ))}
 
         {/* Metro Stations (Stockholm T-bana Logo Badges) */}
         {METRO_STATIONS.map((station) => {
           const isReachable = reachableStationIds.has(station.id);
-          const lineKind: 'red' | 'green' | 'interchange' =
+          const matchesLine =
+            activeLineFilter === 'all' || station.lines.includes(activeLineFilter);
+          const matchesFocusArea =
+            activeFocusNeighborhoods.length === 0 ||
+            activeFocusNeighborhoods.some(
+              (h) =>
+                h.servingStations.some((s) => s.toLowerCase() === station.name.toLowerCase()) ||
+                pointInPolygon(station, h.polygon) ||
+                haversineKm(station, h.center) <= 1.0
+            );
+          const isHighlightedStation = matchesLine && matchesFocusArea;
+          const lineKind: 'red' | 'green' | 'blue' | 'interchange' =
             station.lines.length > 1
               ? 'interchange'
               : station.lines[0] === 'red'
                 ? 'red'
-                : 'green';
+                : station.lines[0] === 'blue'
+                  ? 'blue'
+                  : 'green';
           const commute = computeCommute(station, office, maxCommuteMinutes);
+          const stationDetail = getStationDetail(station);
 
           return (
             <Marker
               key={station.id}
               position={[station.lat, station.lng]}
-              icon={getMetroStationIcon(lineKind, isReachable)}
-              zIndexOffset={station.isInterchange ? 650 : isReachable ? 580 : 320}
+              icon={getMetroStationIcon(lineKind, isHighlightedStation && isReachable)}
+              zIndexOffset={
+                isHighlightedStation
+                  ? station.isInterchange
+                    ? 650
+                    : isReachable
+                      ? 600
+                      : 420
+                  : 150
+              }
             >
               <Tooltip direction="top" offset={[0, -6]}>
                 <span className="font-semibold text-xs">{station.name}</span>
                 <span className="text-[11px] ml-1.5">
-                  (~{commute.totalMinutes}m to office)
+                  (~{commute.totalMinutes}m to {office.name === 'Centralen' ? 'T-Centralen' : office.name})
                 </span>
               </Tooltip>
               <Popup>
@@ -446,7 +580,12 @@ export function StockholmMap({
                         key={b}
                         className="px-1.5 py-0.5 rounded text-[10px] font-bold text-white"
                         style={{
-                          backgroundColor: b.startsWith('T13') || b.startsWith('T14') ? '#D71D24' : '#179D4D',
+                          backgroundColor:
+                            b.startsWith('T13') || b.startsWith('T14')
+                              ? '#D71D24'
+                              : b.startsWith('T10') || b.startsWith('T11')
+                                ? '#0079C2'
+                                : '#179D4D',
                         }}
                       >
                         {b}
@@ -470,6 +609,19 @@ export function StockholmMap({
                       </>
                     )}
                   </div>
+                  {stationDetail && (
+                    <div
+                      className="text-[11px] space-y-0.5 pt-1 border-t"
+                      style={{ color: 'var(--text-secondary)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div>
+                        <strong>Exits:</strong> {stationDetail.entrances.join(' · ')}
+                      </div>
+                      <div>
+                        <strong>Amenities:</strong> {stationDetail.amenities.slice(0, 3).join(', ')}
+                      </div>
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-2 pt-1.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                     <a
                       href={buildGoogleMapsTransitUrl(station, office)}
@@ -521,7 +673,8 @@ export function StockholmMap({
           const meta = POI_CATEGORY_META[poi.category];
           const websiteUrl = getPoiWebsiteUrl(poi);
           const isTransit = isTransitCategory(poi.category);
-          const isProminentTransit = isTransit && selectedNeighborhoods.length > 0;
+          const isProminentTransit =
+            isTransit && (activeFocusNeighborhoods.length > 0 || hasActiveSuburbFilter);
           return (
             <Marker
               key={poi.id}
@@ -546,6 +699,16 @@ export function StockholmMap({
                   {poi.address && (
                     <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                       {poi.address}
+                    </div>
+                  )}
+                  {(poi.openingHours || poi.typicalHours) && (
+                    <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                      <strong>Hours:</strong> {poi.openingHours ?? poi.typicalHours}
+                    </div>
+                  )}
+                  {poi.highlights && (
+                    <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                      {poi.highlights}
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2.5 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>

@@ -24,12 +24,14 @@ const POI_SVG_GLYPHS: Record<PoiCategory, string> = {
   train_station: `<rect x="3" y="2" width="8" height="8" rx="2" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M3 6h8M4.5 10.5l-1 1.8M9.5 10.5l1 1.8" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><circle cx="5.2" cy="8" r="0.8" fill="#fff"/><circle cx="8.8" cy="8" r="0.8" fill="#fff"/>`,
   tram_stop: `<path d="M5 1.5h4M7 1.5v1.3" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><rect x="3" y="2.8" width="8" height="7.4" rx="1.6" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M3 6.5h8M4.8 10.4l-1 1.8M9.2 10.4l1 1.8" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`,
   bus_stop: `<rect x="2.5" y="2.5" width="9" height="7.5" rx="1.5" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M2.5 6.3h9M4.5 10.2v1.6M9.5 10.2v1.6" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/><circle cx="4.8" cy="8.2" r="0.8" fill="#fff"/><circle cx="9.2" cy="8.2" r="0.8" fill="#fff"/>`,
+  airport: `<path d="M7 1.5v9M7 4.2l4.5 2.5v1.2L7 6.3 2.5 7.9V6.7L7 4.2zM5.2 10.5L7 9.4l1.8 1.1" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  ferry: `<path d="M3 8l1-3.5h6L11 8M5.5 4.5V2.8h3v1.7M2 10.2c1.2.8 2.4.8 3.5 0 1 .8 2 .8 3 0 1.1.8 2.3.8 3.5 0M2.5 8h9l-1 2.2h-7L2.5 8z" stroke="#fff" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
 };
 
 const iconCache = new Map<string, L.DivIcon>();
 
 export function getMetroStationIcon(
-  lineKind: 'red' | 'green' | 'interchange',
+  lineKind: 'red' | 'green' | 'blue' | 'interchange',
   reachable: boolean
 ): L.DivIcon {
   const key = `metro:${lineKind}:${reachable ? 'ok' : 'far'}`;
@@ -37,14 +39,20 @@ export function getMetroStationIcon(
   if (cached) return cached;
 
   const borderColor =
-    lineKind === 'interchange' ? '#182026' : lineKind === 'red' ? '#D71D24' : '#179D4D';
-  const size = lineKind === 'interchange' ? 28 : reachable ? 24 : 20;
-  const fontSize = lineKind === 'interchange' ? 14 : reachable ? 12 : 10;
+    lineKind === 'interchange'
+      ? '#182026'
+      : lineKind === 'red'
+        ? '#D71D24'
+        : lineKind === 'blue'
+          ? '#0079C2'
+          : '#179D4D';
+  const size = lineKind === 'interchange' ? 22 : reachable ? 18 : 14;
+  const fontSize = lineKind === 'interchange' ? 11 : reachable ? 10 : 8;
   const opacity = reachable ? 1 : 0.72;
 
   const icon = L.divIcon({
     className: 'metro-t-marker',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:#ffffff;color:${borderColor};border:2.5px solid ${borderColor};box-shadow:0 2px 6px rgba(0,0,0,0.38);font-family:Inter,sans-serif;font-weight:900;font-size:${fontSize}px;opacity:${opacity};">T</div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:#ffffff;color:${borderColor};border:2px solid ${borderColor};box-shadow:0 1px 4px rgba(0,0,0,0.34);font-family:Inter,sans-serif;font-weight:900;font-size:${fontSize}px;opacity:${opacity};">T</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -(size / 2)],
@@ -55,31 +63,38 @@ export function getMetroStationIcon(
 }
 
 export function getPoiMarkerIcon(category: PoiCategory, prominent = false): L.DivIcon {
-  if (category === 'train_station' || category === 'tram_stop' || category === 'bus_stop') {
+  if (
+    category === 'train_station' ||
+    category === 'tram_stop' ||
+    category === 'bus_stop' ||
+    category === 'ferry'
+  ) {
     const key = `${category}:${prominent ? 'lg' : 'sm'}`;
     const cached = iconCache.get(key);
     if (cached) return cached;
 
     const palette =
       category === 'train_station'
-        ? { bg: '#BE185D', badge: 'J', ring: 'rgba(190,24,93,0.38)', label: 'Commuter Train (J)' }
+        ? { bg: '#BE185D', badge: 'J', ring: 'rgba(190,24,93,0.32)', label: 'Commuter Train (J)' }
         : category === 'tram_stop'
-          ? { bg: '#D97706', badge: 'L', ring: 'rgba(217,119,6,0.38)', label: 'Tram / Tvärbanan (L)' }
-          : { bg: '#0284C7', badge: 'B', ring: 'rgba(2,132,199,0.38)', label: 'SL Bus (B)' };
+          ? { bg: '#D97706', badge: 'L', ring: 'rgba(217,119,6,0.32)', label: 'Tram / Tvärbanan (L)' }
+          : category === 'ferry'
+            ? { bg: '#0D9488', badge: 'F', ring: 'rgba(13,148,136,0.32)', label: 'SL Ferry / Pier (F)' }
+            : { bg: '#0284C7', badge: 'B', ring: 'rgba(2,132,199,0.32)', label: 'SL Bus (B)' };
 
-    const height = prominent ? 30 : 26;
-    const width = prominent ? 46 : 40;
-    const svgSize = prominent ? 15 : 13;
-    const fontSize = prominent ? 11 : 10;
+    const height = prominent ? 22 : 19;
+    const width = prominent ? 34 : 30;
+    const svgSize = prominent ? 11 : 10;
+    const fontSize = prominent ? 9.5 : 8.5;
     const shadow = prominent
-      ? `0 0 0 3px ${palette.ring}, 0 3px 9px rgba(0,0,0,0.42)`
-      : `0 0 0 2px ${palette.ring}, 0 2px 6px rgba(0,0,0,0.34)`;
+      ? `0 0 0 2px ${palette.ring}, 0 2px 5px rgba(0,0,0,0.36)`
+      : `0 1px 4px rgba(0,0,0,0.3)`;
 
     const glyph = POI_SVG_GLYPHS[category];
 
     const icon = L.divIcon({
       className: 'poi-logo-marker',
-      html: `<div style="display:flex;align-items:center;justify-content:center;gap:3px;width:${width}px;height:${height}px;border-radius:9999px;background:${palette.bg};color:#fff;border:2px solid #ffffff;box-shadow:${shadow};font-family:Inter,sans-serif;font-weight:800;font-size:${fontSize}px;" title="${palette.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg><span>${palette.badge}</span></div>`,
+      html: `<div style="display:flex;align-items:center;justify-content:center;gap:2px;width:${width}px;height:${height}px;border-radius:9999px;background:${palette.bg};color:#fff;border:1.5px solid #ffffff;box-shadow:${shadow};font-family:Inter,sans-serif;font-weight:800;font-size:${fontSize}px;" title="${palette.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg><span>${palette.badge}</span></div>`,
       iconSize: [width, height],
       iconAnchor: [width / 2, height / 2],
       popupAnchor: [0, -(height / 2)],
@@ -95,12 +110,12 @@ export function getPoiMarkerIcon(category: PoiCategory, prominent = false): L.Di
 
   const meta = POI_CATEGORY_META[category];
   const glyph = POI_SVG_GLYPHS[category];
-  const size = prominent ? 30 : 24;
-  const svgSize = prominent ? 17 : 14;
-  const ring = prominent ? '0 0 0 3px rgba(2,132,199,0.35), 0 3px 8px rgba(0,0,0,0.4)' : '0 2px 5px rgba(0,0,0,0.32)';
+  const size = prominent ? 24 : 20;
+  const svgSize = prominent ? 14 : 12;
+  const ring = prominent ? '0 0 0 2px rgba(2,132,199,0.3), 0 2px 6px rgba(0,0,0,0.34)' : '0 1px 4px rgba(0,0,0,0.28)';
   const icon = L.divIcon({
     className: 'poi-logo-marker',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:${prominent ? 10 : 8}px;background:${meta.color};border:2px solid #ffffff;box-shadow:${ring};" title="${meta.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg></div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:6px;background:${meta.color};border:1.5px solid #ffffff;box-shadow:${ring};" title="${meta.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg></div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -(size / 2)],

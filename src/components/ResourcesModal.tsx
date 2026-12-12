@@ -26,20 +26,29 @@ export function ResourcesModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.aside
-          role="complementary"
-          aria-labelledby="resources-panel-title"
-          initial={{ opacity: 0, x: 24 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: 24 }}
-          transition={{ duration: 0.18 }}
-          style={{
-            width: `${width}px`,
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-          }}
-          className="fixed inset-y-14 right-0 z-[1300] max-w-full md:static md:inset-auto md:h-full md:shrink-0 border-l flex flex-col overflow-hidden shadow-xl md:shadow-none"
-        >
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="absolute inset-0 z-[1290] bg-black/35 lg:hidden"
+            aria-hidden="true"
+          />
+          <motion.aside
+            role="complementary"
+            aria-labelledby="resources-panel-title"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.18 }}
+            style={{
+              width: `min(92vw, ${width}px)`,
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            className="absolute inset-y-0 right-0 z-[1300] lg:static lg:inset-auto lg:h-full lg:shrink-0 border-l flex flex-col overflow-hidden shadow-xl lg:shadow-none"
+          >
           <div
             className="p-3.5 border-b space-y-2 shrink-0"
             style={{ borderColor: 'var(--border-subtle)' }}
@@ -155,6 +164,7 @@ export function ResourcesModal({
             </section>
           </div>
         </motion.aside>
+        </>
       )}
     </AnimatePresence>
   );

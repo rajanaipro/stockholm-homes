@@ -15,8 +15,8 @@ const TOUR_STEPS: TourStep[] = [
     tab: 'layers',
   },
   {
-    title: 'Red & Green Metro Lines',
-    body: 'Click any Red (T13/T14) or Green (T17–T19) metro station on the map to see its winter-ready ride time, open live Google Maps transit directions, or jump straight to Qasa and Blocket listings nearby.',
+    title: 'Red, Green & Blue Metro Lines',
+    body: 'Click any Red (T13/T14), Green (T17–T19), or Blue (T10/T11) metro station on the map to see its winter-ready ride time, exits, and amenities, or jump straight to Qasa and Samtrygg listings nearby.',
     tab: 'layers',
   },
   {

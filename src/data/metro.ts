@@ -9,8 +9,8 @@ export const CENTRALEN_DESTINATION: OfficeLocation = {
 };
 
 export const METRO_STATIONS: MetroStation[] = [
-  // Shared Red + Green central interchanges
-  { id: 't-centralen', name: 'T-Centralen', lat: 59.331, lng: 18.0593, lines: ['red', 'green'], branches: ['T13', 'T14', 'T17', 'T18', 'T19'], isInterchange: true },
+  // Shared central interchanges
+  { id: 't-centralen', name: 'T-Centralen', lat: 59.331, lng: 18.0593, lines: ['red', 'green', 'blue'], branches: ['T10', 'T11', 'T13', 'T14', 'T17', 'T18', 'T19'], isInterchange: true },
   { id: 'gamla-stan', name: 'Gamla stan', lat: 59.3232, lng: 18.0675, lines: ['red', 'green'], branches: ['T13', 'T14', 'T17', 'T18', 'T19'], isInterchange: true },
   { id: 'slussen', name: 'Slussen', lat: 59.3194, lng: 18.0721, lines: ['red', 'green'], branches: ['T13', 'T14', 'T17', 'T18', 'T19'], isInterchange: true },
 
@@ -56,7 +56,7 @@ export const METRO_STATIONS: MetroStation[] = [
   { id: 'radmansgatan', name: 'Rådmansgatan', lat: 59.3404, lng: 18.0587, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
   { id: 'odenplan', name: 'Odenplan', lat: 59.3429, lng: 18.0497, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
   { id: 'st-eriksplan', name: 'S:t Eriksplan', lat: 59.3397, lng: 18.037, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
-  { id: 'fridhemsplan', name: 'Fridhemsplan', lat: 59.3322, lng: 18.0294, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
+  { id: 'fridhemsplan', name: 'Fridhemsplan', lat: 59.3322, lng: 18.0294, lines: ['green', 'blue'], branches: ['T10', 'T11', 'T17', 'T18', 'T19'], isInterchange: true },
   { id: 'thorildsplan', name: 'Thorildsplan', lat: 59.3315, lng: 18.0155, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
   { id: 'kristineberg', name: 'Kristineberg', lat: 59.3326, lng: 18.0033, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
   { id: 'alvik', name: 'Alvik', lat: 59.3335, lng: 17.9802, lines: ['green'], branches: ['T17', 'T18', 'T19'] },
@@ -106,6 +106,30 @@ export const METRO_STATIONS: MetroStation[] = [
   { id: 'hogdalen', name: 'Högdalen', lat: 59.2633, lng: 18.0424, lines: ['green'], branches: ['T19'] },
   { id: 'ragsved', name: 'Rågsved', lat: 59.2564, lng: 18.0285, lines: ['green'], branches: ['T19'] },
   { id: 'hagsatra', name: 'Hagsätra', lat: 59.2627, lng: 18.0127, lines: ['green'], branches: ['T19'] },
+
+  // Blue Line Trunk — T10 (Hjulsta) & T11 (Akalla)
+  { id: 'kungstradgarden', name: 'Kungsträdgården', lat: 59.3307, lng: 18.0731, lines: ['blue'], branches: ['T10', 'T11'] },
+  { id: 'radhuset', name: 'Rådhuset', lat: 59.3303, lng: 18.0419, lines: ['blue'], branches: ['T10', 'T11'] },
+  { id: 'stadshagen', name: 'Stadshagen', lat: 59.3372, lng: 18.0174, lines: ['blue'], branches: ['T10', 'T11'] },
+  { id: 'vastra-skogen', name: 'Västra skogen', lat: 59.3474, lng: 18.0038, lines: ['blue'], branches: ['T10', 'T11'], isInterchange: true },
+
+  // Blue T10 Hjulsta
+  { id: 'huvudsta', name: 'Huvudsta', lat: 59.3496, lng: 17.9856, lines: ['blue'], branches: ['T10'] },
+  { id: 'solna-strand', name: 'Solna strand', lat: 59.3543, lng: 17.9739, lines: ['blue'], branches: ['T10'] },
+  { id: 'sundbybergs-centrum', name: 'Sundbybergs centrum', lat: 59.3607, lng: 17.9718, lines: ['blue'], branches: ['T10'] },
+  { id: 'duvbo', name: 'Duvbo', lat: 59.3676, lng: 17.9647, lines: ['blue'], branches: ['T10'] },
+  { id: 'rissne', name: 'Rissne', lat: 59.3759, lng: 17.9398, lines: ['blue'], branches: ['T10'] },
+  { id: 'rinkeby', name: 'Rinkeby', lat: 59.3881, lng: 17.9286, lines: ['blue'], branches: ['T10'] },
+  { id: 'tensta', name: 'Tensta', lat: 59.3944, lng: 17.9012, lines: ['blue'], branches: ['T10'] },
+  { id: 'hjulsta', name: 'Hjulsta', lat: 59.3965, lng: 17.8878, lines: ['blue'], branches: ['T10'] },
+
+  // Blue T11 Akalla
+  { id: 'solna-centrum', name: 'Solna centrum', lat: 59.3587, lng: 17.9989, lines: ['blue'], branches: ['T11'] },
+  { id: 'nackrosen', name: 'Näckrosen', lat: 59.3665, lng: 17.9832, lines: ['blue'], branches: ['T11'] },
+  { id: 'hallonbergen', name: 'Hallonbergen', lat: 59.3754, lng: 17.9693, lines: ['blue'], branches: ['T11'] },
+  { id: 'kista', name: 'Kista', lat: 59.4029, lng: 17.9424, lines: ['blue'], branches: ['T11'] },
+  { id: 'husby', name: 'Husby', lat: 59.4094, lng: 17.9268, lines: ['blue'], branches: ['T11'] },
+  { id: 'akalla', name: 'Akalla', lat: 59.4148, lng: 17.9129, lines: ['blue'], branches: ['T11'] },
 ];
 
 export const METRO_STATION_MAP: Record<string, MetroStation> = Object.fromEntries(
@@ -124,6 +148,11 @@ export const GREEN_LINE_BRANCHES: string[][] = [
   ['gullmarsplan', 'skarmarbrink', 'hammarbyhojden', 'bjorkhagen', 'karrtorp', 'bagarmossen', 'skarpnack'],
   ['skarmarbrink', 'blasut', 'sandsborg', 'skogskyrkogarden', 'tallkrogen', 'gubbangen', 'hokarangen', 'farsta', 'farsta-strand'],
   ['gullmarsplan', 'globen', 'enskede-gard', 'sockenplan', 'svedmyra', 'stureby', 'bandhagen', 'hogdalen', 'ragsved', 'hagsatra'],
+];
+
+export const BLUE_LINE_BRANCHES: string[][] = [
+  ['kungstradgarden', 't-centralen', 'radhuset', 'fridhemsplan', 'stadshagen', 'vastra-skogen', 'huvudsta', 'solna-strand', 'sundbybergs-centrum', 'duvbo', 'rissne', 'rinkeby', 'tensta', 'hjulsta'],
+  ['vastra-skogen', 'solna-centrum', 'nackrosen', 'hallonbergen', 'kista', 'husby', 'akalla'],
 ];
 
 // Adjacent station ride times in minutes (derived from SL Tunnelbana timetables)
@@ -228,4 +257,29 @@ export const METRO_EDGES: MetroEdge[] = [
   { from: 'bandhagen', to: 'hogdalen', line: 'green', minutes: 2 },
   { from: 'hogdalen', to: 'ragsved', line: 'green', minutes: 2 },
   { from: 'ragsved', to: 'hagsatra', line: 'green', minutes: 2 },
+
+  // Blue Line Trunk (T10 & T11)
+  { from: 'kungstradgarden', to: 't-centralen', line: 'blue', minutes: 2 },
+  { from: 't-centralen', to: 'radhuset', line: 'blue', minutes: 2 },
+  { from: 'radhuset', to: 'fridhemsplan', line: 'blue', minutes: 2 },
+  { from: 'fridhemsplan', to: 'stadshagen', line: 'blue', minutes: 2 },
+  { from: 'stadshagen', to: 'vastra-skogen', line: 'blue', minutes: 2 },
+
+  // Blue T10 Hjulsta
+  { from: 'vastra-skogen', to: 'huvudsta', line: 'blue', minutes: 2 },
+  { from: 'huvudsta', to: 'solna-strand', line: 'blue', minutes: 2 },
+  { from: 'solna-strand', to: 'sundbybergs-centrum', line: 'blue', minutes: 2 },
+  { from: 'sundbybergs-centrum', to: 'duvbo', line: 'blue', minutes: 2 },
+  { from: 'duvbo', to: 'rissne', line: 'blue', minutes: 2 },
+  { from: 'rissne', to: 'rinkeby', line: 'blue', minutes: 3 },
+  { from: 'rinkeby', to: 'tensta', line: 'blue', minutes: 2 },
+  { from: 'tensta', to: 'hjulsta', line: 'blue', minutes: 2 },
+
+  // Blue T11 Akalla
+  { from: 'vastra-skogen', to: 'solna-centrum', line: 'blue', minutes: 3 },
+  { from: 'solna-centrum', to: 'nackrosen', line: 'blue', minutes: 2 },
+  { from: 'nackrosen', to: 'hallonbergen', line: 'blue', minutes: 2 },
+  { from: 'hallonbergen', to: 'kista', line: 'blue', minutes: 4 },
+  { from: 'kista', to: 'husby', line: 'blue', minutes: 2 },
+  { from: 'husby', to: 'akalla', line: 'blue', minutes: 2 },
 ];
