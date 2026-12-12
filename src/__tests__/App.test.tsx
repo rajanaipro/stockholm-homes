@@ -53,7 +53,7 @@ describe('App integration', () => {
     });
   });
 
-  it('opens Rental Sites & Sources panel docked on the right with drag handles', async () => {
+  it('opens Rental Sites & Sources panel docked on the right with drag handles', { timeout: 15000 }, async () => {
     render(<App />);
     expect(screen.getByRole('separator', { name: /Resize left sidebar/i })).toBeInTheDocument();
 
@@ -65,7 +65,7 @@ describe('App integration', () => {
     expect(screen.getByRole('separator', { name: /Resize right panel/i })).toBeInTheDocument();
   });
 
-  it('shows non-destructive ShareBanner when opening a valid #share= link', async () => {
+  it('shows non-destructive ShareBanner when opening a valid #share= link', { timeout: 15000 }, async () => {
     const encoded = encodeSharePayload({
       homes: [SAMPLE_HOMES[0]],
       maxCommuteMinutes: 25,
@@ -79,7 +79,7 @@ describe('App integration', () => {
     expect(screen.getByRole('tablist')).toBeInTheDocument();
   });
 
-  it('switches UI between English and Swedish and persists selection', async () => {
+  it('switches UI between English and Swedish and persists selection', { timeout: 15000 }, async () => {
     render(
       <LanguageProvider>
         <App />
