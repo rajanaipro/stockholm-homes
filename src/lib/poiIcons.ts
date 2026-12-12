@@ -1,0 +1,111 @@
+import L from 'leaflet';
+import type { PoiCategory } from '../types';
+import { POI_CATEGORY_META } from './overpass';
+
+// Compact 14x14 SVG glyphs (white stroke/fill) for crisp map icon badges
+const POI_SVG_GLYPHS: Record<PoiCategory, string> = {
+  ica: `<text x="7" y="10.5" text-anchor="middle" font-size="7.2" font-weight="800" fill="#fff" font-family="Inter,sans-serif">ICA</text>`,
+  hemkop: `<text x="7" y="10.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff" font-family="Inter,sans-serif">H</text>`,
+  coop: `<text x="7" y="10.5" text-anchor="middle" font-size="6.5" font-weight="800" fill="#fff" font-family="Inter,sans-serif">Coop</text>`,
+  gym: `<path d="M2 5v4M4 4v6M4 7h6M10 4v6M12 5v4" stroke="#fff" stroke-width="1.5" stroke-linecap="round" fill="none"/>`,
+  salon: `<circle cx="4.5" cy="4.5" r="1.6" stroke="#fff" stroke-width="1.3" fill="none"/><circle cx="4.5" cy="9.5" r="1.6" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M6 5.5l5.5 4M6 8.5l5.5-4" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>`,
+  park: `<path d="M7 2L3.5 7h2.2L3 11h8L8.3 7h2.2L7 2zM7 11v2" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`,
+  school: `<path d="M1.5 6L7 3l5.5 3L7 9 1.5 6zM3.5 7.5v2.8c0 .8 1.6 1.5 3.5 1.5s3.5-.7 3.5-1.5V7.5" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" fill="none"/>`,
+  university: `<path d="M2 5.5L7 2.5l5 3H2zM3.5 5.5v4.5M7 5.5v4.5M10.5 5.5v4.5M2 10.5h10" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  office_complex: `<rect x="2.5" y="2.5" width="9" height="9.5" rx="1" stroke="#fff" stroke-width="1.2" fill="none"/><path d="M5 5h1M8 5h1M5 7.5h1M8 7.5h1M6 12v-2h2v2" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`,
+  pharmacy: `<path d="M7 3v8M3 7h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>`,
+  clinic: `<rect x="2.5" y="3.5" width="9" height="8" rx="1.2" stroke="#fff" stroke-width="1.2" fill="none"/><path d="M7 5.5v4M5 7.5h4" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>`,
+  other_grocer: `<path d="M2 3h2l1.2 5.5h5.8l1-4H4.5" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="6" cy="11.2" r="1" fill="#fff"/><circle cx="10.2" cy="11.2" r="1" fill="#fff"/>`,
+  pub_restaurant: `<path d="M4.5 2.5v4M3 2.5v2.2c0 1 1.5 1.3 1.5 1.3s1.5-.3 1.5-1.3V2.5M4.5 6.5v5M9.5 2.5v9M9.5 2.5c1.5 0 2 1.2 2 2.8s-.5 2.2-2 2.2" stroke="#fff" stroke-width="1.2" stroke-linecap="round" fill="none"/>`,
+  cinema: `<rect x="2" y="3" width="10" height="8" rx="1.2" stroke="#fff" stroke-width="1.2" fill="none"/><path d="M2 5.5h10M4.5 3l1.2 2.5M8.3 3l1.2 2.5" stroke="#fff" stroke-width="1.1"/>`,
+  library: `<path d="M2 3.5c2 0 3.8.5 5 1.5 1.2-1 3-1.5 5-1.5v7.5c-2 0-3.8.5-5 1.5-1.2-1-3-1.5-5-1.5V3.5zM7 5v7.5" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" fill="none"/>`,
+  mall: `<path d="M3 5.5h8l-.6 6H3.6L3 5.5zM5 5.5V4.2a2 2 0 0 1 4 0v1.3" stroke="#fff" stroke-width="1.3" stroke-linejoin="round" fill="none"/>`,
+  museum_historic: `<path d="M2 5L7 2l5 3H2zM3.5 5v5M7 5v5M10.5 5v5M2 10.5h10M1.5 12h11" stroke="#fff" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  train_station: `<rect x="3" y="2" width="8" height="8" rx="2" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M3 6h8M4.5 10.5l-1 1.8M9.5 10.5l1 1.8" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><circle cx="5.2" cy="8" r="0.8" fill="#fff"/><circle cx="8.8" cy="8" r="0.8" fill="#fff"/>`,
+  tram_stop: `<path d="M5 1.5h4M7 1.5v1.3" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><rect x="3" y="2.8" width="8" height="7.4" rx="1.6" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M3 6.5h8M4.8 10.4l-1 1.8M9.2 10.4l1 1.8" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`,
+  bus_stop: `<rect x="2.5" y="2.5" width="9" height="7.5" rx="1.5" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M2.5 6.3h9M4.5 10.2v1.6M9.5 10.2v1.6" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/><circle cx="4.8" cy="8.2" r="0.8" fill="#fff"/><circle cx="9.2" cy="8.2" r="0.8" fill="#fff"/>`,
+};
+
+const iconCache = new Map<string, L.DivIcon>();
+
+export function getMetroStationIcon(
+  lineKind: 'red' | 'green' | 'interchange',
+  reachable: boolean
+): L.DivIcon {
+  const key = `metro:${lineKind}:${reachable ? 'ok' : 'far'}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
+
+  const borderColor =
+    lineKind === 'interchange' ? '#182026' : lineKind === 'red' ? '#D71D24' : '#179D4D';
+  const size = lineKind === 'interchange' ? 28 : reachable ? 24 : 20;
+  const fontSize = lineKind === 'interchange' ? 14 : reachable ? 12 : 10;
+  const opacity = reachable ? 1 : 0.72;
+
+  const icon = L.divIcon({
+    className: 'metro-t-marker',
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:#ffffff;color:${borderColor};border:2.5px solid ${borderColor};box-shadow:0 2px 6px rgba(0,0,0,0.38);font-family:Inter,sans-serif;font-weight:900;font-size:${fontSize}px;opacity:${opacity};">T</div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -(size / 2)],
+  });
+
+  iconCache.set(key, icon);
+  return icon;
+}
+
+export function getPoiMarkerIcon(category: PoiCategory, prominent = false): L.DivIcon {
+  if (category === 'train_station' || category === 'tram_stop' || category === 'bus_stop') {
+    const key = `${category}:${prominent ? 'lg' : 'sm'}`;
+    const cached = iconCache.get(key);
+    if (cached) return cached;
+
+    const palette =
+      category === 'train_station'
+        ? { bg: '#BE185D', badge: 'J', ring: 'rgba(190,24,93,0.38)', label: 'Commuter Train (J)' }
+        : category === 'tram_stop'
+          ? { bg: '#D97706', badge: 'L', ring: 'rgba(217,119,6,0.38)', label: 'Tram / Tvärbanan (L)' }
+          : { bg: '#0284C7', badge: 'B', ring: 'rgba(2,132,199,0.38)', label: 'SL Bus (B)' };
+
+    const height = prominent ? 30 : 26;
+    const width = prominent ? 46 : 40;
+    const svgSize = prominent ? 15 : 13;
+    const fontSize = prominent ? 11 : 10;
+    const shadow = prominent
+      ? `0 0 0 3px ${palette.ring}, 0 3px 9px rgba(0,0,0,0.42)`
+      : `0 0 0 2px ${palette.ring}, 0 2px 6px rgba(0,0,0,0.34)`;
+
+    const glyph = POI_SVG_GLYPHS[category];
+
+    const icon = L.divIcon({
+      className: 'poi-logo-marker',
+      html: `<div style="display:flex;align-items:center;justify-content:center;gap:3px;width:${width}px;height:${height}px;border-radius:9999px;background:${palette.bg};color:#fff;border:2px solid #ffffff;box-shadow:${shadow};font-family:Inter,sans-serif;font-weight:800;font-size:${fontSize}px;" title="${palette.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg><span>${palette.badge}</span></div>`,
+      iconSize: [width, height],
+      iconAnchor: [width / 2, height / 2],
+      popupAnchor: [0, -(height / 2)],
+    });
+
+    iconCache.set(key, icon);
+    return icon;
+  }
+
+  const key = `${category}:${prominent ? 'lg' : 'sm'}`;
+  const existing = iconCache.get(key);
+  if (existing) return existing;
+
+  const meta = POI_CATEGORY_META[category];
+  const glyph = POI_SVG_GLYPHS[category];
+  const size = prominent ? 30 : 24;
+  const svgSize = prominent ? 17 : 14;
+  const ring = prominent ? '0 0 0 3px rgba(2,132,199,0.35), 0 3px 8px rgba(0,0,0,0.4)' : '0 2px 5px rgba(0,0,0,0.32)';
+  const icon = L.divIcon({
+    className: 'poi-logo-marker',
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:${prominent ? 10 : 8}px;background:${meta.color};border:2px solid #ffffff;box-shadow:${ring};" title="${meta.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -(size / 2)],
+  });
+
+  iconCache.set(key, icon);
+  return icon;
+}

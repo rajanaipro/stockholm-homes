@@ -1,0 +1,161 @@
+import { useEffect } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ExternalLink, Home, ShieldCheck, X } from 'lucide-react';
+import { OFFICIAL_CITATIONS, RENTAL_SITES } from '../data/resources';
+
+export interface ResourcesModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  width?: number;
+}
+
+export function ResourcesModal({
+  isOpen,
+  onClose,
+  width = 380,
+}: ResourcesModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.aside
+          role="complementary"
+          aria-labelledby="resources-panel-title"
+          initial={{ opacity: 0, x: 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 24 }}
+          transition={{ duration: 0.18 }}
+          style={{
+            width: `${width}px`,
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+          }}
+          className="fixed inset-y-14 right-0 z-[1300] max-w-full md:static md:inset-auto md:h-full md:shrink-0 border-l flex flex-col overflow-hidden shadow-xl md:shadow-none"
+        >
+          <div
+            className="p-3.5 border-b space-y-2 shrink-0"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 id="resources-panel-title" className="text-sm font-bold leading-snug">
+                  Stockholm Rental Sites &amp; Sources
+                </h2>
+                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  Browse listings beside the map, then paste any link into Shortlist.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg border cursor-pointer shrink-0"
+                style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                aria-label="Close resources"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-5">
+            <section className="space-y-2.5">
+              <h3
+                className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
+                style={{ color: 'var(--accent)' }}
+              >
+                <Home className="w-4 h-4" />
+                Major Stockholm Rental Platforms
+              </h3>
+              <div className="space-y-2">
+                {RENTAL_SITES.map((site) => (
+                  <a
+                    key={site.url}
+                    href={site.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-xl border p-3 block transition-colors hover:border-[var(--accent)]"
+                    style={{
+                      backgroundColor: 'var(--bg-muted)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="font-semibold text-xs sm:text-sm flex items-center gap-1.5">
+                        {site.name}
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                      </span>
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0"
+                        style={{
+                          backgroundColor: 'var(--accent-soft)',
+                          color: 'var(--accent)',
+                        }}
+                      >
+                        {site.tag}
+                      </span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                      {site.description}
+                    </p>
+                  </a>
+                ))}
+              </div>
+            </section>
+
+            <section className="space-y-2.5">
+              <h3
+                className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
+                style={{ color: 'var(--sl-green)' }}
+              >
+                <ShieldCheck className="w-4 h-4" />
+                Official Transit, Safety &amp; Map Citations
+              </h3>
+              <div className="space-y-2">
+                {OFFICIAL_CITATIONS.map((cite) => (
+                  <a
+                    key={cite.url}
+                    href={cite.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-xl border p-3 flex items-start justify-between gap-2.5 transition-colors hover:border-[var(--accent)]"
+                    style={{
+                      backgroundColor: 'var(--bg-muted)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
+                    <div>
+                      <div className="font-semibold text-xs flex items-center gap-1.5">
+                        {cite.name}
+                        <ExternalLink className="w-3 h-3 shrink-0" style={{ color: 'var(--accent)' }} />
+                      </div>
+                      <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                        {cite.description}
+                      </p>
+                    </div>
+                    <span
+                      className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      {cite.tag}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          </div>
+        </motion.aside>
+      )}
+    </AnimatePresence>
+  );
+}

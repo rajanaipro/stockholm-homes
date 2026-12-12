@@ -1,0 +1,391 @@
+import { FALLBACK_POIS } from '../data/fallbackPois';
+import { haversineKm } from './commute';
+import type { LatLng, PoiCategory, PoiItem } from '../types';
+
+export interface PoiCategoryMeta {
+  label: string;
+  shortLabel: string;
+  group: 'primary' | 'secondary';
+  color: string;
+}
+
+export const POI_CATEGORY_META: Record<PoiCategory, PoiCategoryMeta> = {
+  ica: { label: 'ICA Grocery Stores', shortLabel: 'ICA', group: 'primary', color: '#E11D48' },
+  hemkop: { label: 'Hemköp Stores', shortLabel: 'Hemköp', group: 'primary', color: '#EA580C' },
+  coop: { label: 'Coop Stores', shortLabel: 'Coop', group: 'primary', color: '#16A34A' },
+  gym: { label: 'Gyms & Fitness', shortLabel: 'Gyms', group: 'primary', color: '#7C3AED' },
+  salon: { label: 'Salons (Hair & Beauty)', shortLabel: 'Salons', group: 'primary', color: '#DB2777' },
+  park: { label: 'Parks & Waterfronts', shortLabel: 'Parks', group: 'secondary', color: '#15803D' },
+  school: { label: 'Schools & Preschools', shortLabel: 'Schools', group: 'secondary', color: '#2563EB' },
+  university: { label: 'Colleges & Universities', shortLabel: 'Universities', group: 'secondary', color: '#1D4ED8' },
+  office_complex: { label: 'Office Complexes & Business Parks', shortLabel: 'Office Hubs', group: 'secondary', color: '#475569' },
+  pharmacy: { label: 'Pharmacies (Apotek)', shortLabel: 'Apotek', group: 'secondary', color: '#0D9488' },
+  clinic: { label: 'Clinics (Vårdcentral)', shortLabel: 'Clinics', group: 'secondary', color: '#DC2626' },
+  other_grocer: { label: 'Other Grocers (Willys, Lidl, City Gross)', shortLabel: 'Other Grocers', group: 'secondary', color: '#B45309' },
+  pub_restaurant: { label: 'Pubs & Restaurants', shortLabel: 'Pubs & Food', group: 'secondary', color: '#9333EA' },
+  cinema: { label: 'Cinemas', shortLabel: 'Cinemas', group: 'secondary', color: '#4F46E5' },
+  library: { label: 'Libraries (Bibliotek)', shortLabel: 'Libraries', group: 'secondary', color: '#0369A1' },
+  mall: { label: 'Malls & Shopping Centers', shortLabel: 'Malls', group: 'secondary', color: '#9A6700' },
+  museum_historic: { label: 'Museums & Historic Sites', shortLabel: 'Museums & History', group: 'secondary', color: '#92400E' },
+  train_station: { label: 'Commuter Train Stations (J)', shortLabel: 'Trains (J)', group: 'primary', color: '#BE185D' },
+  tram_stop: { label: 'Tram & Tvärbanan Stops (L)', shortLabel: 'Trams (L)', group: 'primary', color: '#D97706' },
+  bus_stop: { label: 'SL Bus Stops & Hubs (B)', shortLabel: 'Buses (B)', group: 'primary', color: '#0284C7' },
+};
+
+export const PRIMARY_POI_CATEGORIES: PoiCategory[] = [
+  'ica',
+  'hemkop',
+  'coop',
+  'gym',
+  'salon',
+  'train_station',
+  'tram_stop',
+  'bus_stop',
+];
+export const SECONDARY_POI_CATEGORIES: PoiCategory[] = [
+  'park',
+  'school',
+  'university',
+  'office_complex',
+  'pharmacy',
+  'clinic',
+  'other_grocer',
+  'pub_restaurant',
+  'cinema',
+  'library',
+  'mall',
+  'museum_historic',
+];
+
+function safePoiHttpUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProto);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function toEnglishFriendlyUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+    // Already English path or non-.se global site
+    if (!host.endsWith('.se') || path.includes('/en') || path.includes('/english')) {
+      return url;
+    }
+    return `https://translate.google.com/translate?sl=sv&tl=en&u=${encodeURIComponent(url)}`;
+  } catch {
+    return url;
+  }
+}
+
+export function getPoiWebsiteUrl(poi: PoiItem): string | null {
+  if (poi.website) {
+    return toEnglishFriendlyUrl(poi.website);
+  }
+  const lower = poi.name.toLowerCase();
+  if (poi.category === 'ica' || /\bica\b/.test(lower)) {
+    return toEnglishFriendlyUrl('https://www.ica.se/butiker/');
+  }
+  if (poi.category === 'hemkop' || lower.includes('hemköp') || lower.includes('hemkop')) {
+    return toEnglishFriendlyUrl('https://www.hemkop.se/butiker');
+  }
+  if (poi.category === 'coop' || /\bcoop\b/.test(lower)) {
+    return toEnglishFriendlyUrl('https://www.coop.se/butiker-erbjudanden/');
+  }
+  if (lower.includes('willys')) {
+    return toEnglishFriendlyUrl('https://www.willys.se/butiker');
+  }
+  if (lower.includes('lidl')) {
+    return toEnglishFriendlyUrl('https://www.lidl.se/c/hitta-butik/s10021536');
+  }
+  if (lower.includes('city gross')) {
+    return toEnglishFriendlyUrl('https://www.citygross.se/butiker');
+  }
+  if (lower.includes('sats')) {
+    return 'https://www.sats.se/en/';
+  }
+  if (lower.includes('friskis')) {
+    return toEnglishFriendlyUrl('https://www.friskissvettis.se/stockholm');
+  }
+  if (lower.includes('fitness24seven')) {
+    return 'https://se.fitness24seven.com/en/';
+  }
+  if (lower.includes('nordic wellness')) {
+    return toEnglishFriendlyUrl('https://nordicwellness.se/');
+  }
+  if (lower.includes('apoteket')) {
+    return toEnglishFriendlyUrl('https://www.apoteket.se/');
+  }
+  if (lower.includes('apotek hjärtat') || lower.includes('hjartat')) {
+    return toEnglishFriendlyUrl('https://www.apotekhjartat.se/');
+  }
+  if (lower.includes('kronans apotek')) {
+    return toEnglishFriendlyUrl('https://www.kronansapotek.se/');
+  }
+  if (lower.includes('filmstaden')) {
+    return toEnglishFriendlyUrl('https://www.filmstaden.se/');
+  }
+  if (poi.category === 'library' || lower.includes('bibliotek')) {
+    return 'https://biblioteket.stockholm.se/en';
+  }
+  if (
+    poi.category === 'train_station' ||
+    poi.category === 'tram_stop' ||
+    poi.category === 'bus_stop'
+  ) {
+    return 'https://sl.se/en';
+  }
+  return null;
+}
+
+export function classifyOsmElement(tags: Record<string, string>): PoiCategory | null {
+  const combined = `${tags.name ?? ''} ${tags.brand ?? ''} ${tags.operator ?? ''}`.toLowerCase();
+  const shop = tags.shop ?? '';
+  const amenity = tags.amenity ?? '';
+  const leisure = tags.leisure ?? '';
+
+  if (shop === 'supermarket' || shop === 'convenience') {
+    if (/\bica\b/.test(combined)) return 'ica';
+    if (combined.includes('hemköp') || combined.includes('hemkop')) return 'hemkop';
+    if (/\bcoop\b/.test(combined)) return 'coop';
+    if (
+      combined.includes('willys') ||
+      combined.includes('lidl') ||
+      combined.includes('city gross')
+    ) {
+      return 'other_grocer';
+    }
+    return null;
+  }
+
+  if (leisure === 'fitness_centre' || leisure === 'sports_centre') return 'gym';
+  if (shop === 'hairdresser' || shop === 'beauty') return 'salon';
+  if (leisure === 'park') return 'park';
+  if (amenity === 'university' || amenity === 'college') return 'university';
+  if (tags.building === 'office' || tags.landuse === 'commercial' || tags.office === 'company') {
+    return 'office_complex';
+  }
+  if (amenity === 'school' || amenity === 'kindergarten') return 'school';
+  if (amenity === 'pharmacy') return 'pharmacy';
+  if (amenity === 'clinic' || amenity === 'hospital' || amenity === 'doctors') return 'clinic';
+  if (amenity === 'pub' || amenity === 'bar' || amenity === 'restaurant') return 'pub_restaurant';
+  if (amenity === 'cinema') return 'cinema';
+  if (amenity === 'library') return 'library';
+  if (shop === 'mall') return 'mall';
+  if (tags.tourism === 'museum' || (tags.historic && tags.name)) return 'museum_historic';
+  if (tags.railway === 'tram_stop') return 'tram_stop';
+  if ((tags.railway === 'station' || tags.railway === 'halt') && tags.station !== 'subway') {
+    return 'train_station';
+  }
+  if (tags.highway === 'bus_stop' || tags.amenity === 'bus_station') {
+    return 'bus_stop';
+  }
+
+  return null;
+}
+
+// Wider Greater Stockholm bounding box covering all Red & Green line corridors
+const STOCKHOLM_BBOX = '59.22,17.80,59.42,18.16';
+
+export function buildCategoryOverpassQuery(category: PoiCategory): string {
+  switch (category) {
+    case 'ica':
+      return `[out:json][timeout:12];(nwr["shop"~"supermarket|convenience"]["name"~"ICA",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"ICA",i](${STOCKHOLM_BBOX}););out center 500;`;
+    case 'hemkop':
+      return `[out:json][timeout:12];(nwr["shop"~"supermarket|convenience"]["name"~"Hemköp|Hemkop",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"Hemköp|Hemkop",i](${STOCKHOLM_BBOX}););out center 500;`;
+    case 'coop':
+      return `[out:json][timeout:12];(nwr["shop"~"supermarket|convenience"]["name"~"Coop",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"Coop",i](${STOCKHOLM_BBOX}););out center 500;`;
+    case 'other_grocer':
+      return `[out:json][timeout:12];(nwr["shop"~"supermarket|convenience"]["name"~"Willys|Lidl|City Gross",i](${STOCKHOLM_BBOX});nwr["shop"~"supermarket|convenience"]["brand"~"Willys|Lidl|City Gross",i](${STOCKHOLM_BBOX}););out center 500;`;
+    case 'gym':
+      return `[out:json][timeout:15];(nwr["leisure"="fitness_centre"](${STOCKHOLM_BBOX});nwr["sport"="fitness"](${STOCKHOLM_BBOX});nwr["leisure"="sports_centre"]["name"~"SATS|Friskis|Fitness24Seven|Nordic Wellness|STC|Puls|Actic|Gym|CrossFit|Klätter",i](${STOCKHOLM_BBOX});nwr["brand"~"SATS|Friskis|Fitness24Seven|Nordic Wellness|STC|Puls|Actic",i](${STOCKHOLM_BBOX}););out center 800;`;
+    case 'salon':
+      return `[out:json][timeout:12];(nwr["shop"~"hairdresser|beauty"](${STOCKHOLM_BBOX}););out center 400;`;
+    case 'park':
+      return `[out:json][timeout:12];(nwr["leisure"="park"]["name"](${STOCKHOLM_BBOX}););out center 300;`;
+    case 'school':
+      return `[out:json][timeout:12];(nwr["amenity"~"school|kindergarten"]["name"](${STOCKHOLM_BBOX}););out center 400;`;
+    case 'university':
+      return `[out:json][timeout:12];(nwr["amenity"~"university|college"]["name"](${STOCKHOLM_BBOX}););out center 150;`;
+    case 'office_complex':
+      return `[out:json][timeout:12];(nwr["building"="office"]["name"](${STOCKHOLM_BBOX});nwr["landuse"="commercial"]["name"](${STOCKHOLM_BBOX}););out center 250;`;
+    case 'pharmacy':
+      return `[out:json][timeout:12];(nwr["amenity"="pharmacy"](${STOCKHOLM_BBOX}););out center 300;`;
+    case 'clinic':
+      return `[out:json][timeout:12];(nwr["amenity"~"clinic|hospital"]["name"](${STOCKHOLM_BBOX}););out center 300;`;
+    case 'pub_restaurant':
+      return `[out:json][timeout:12];(node["amenity"~"pub|bar|restaurant"]["name"](${STOCKHOLM_BBOX}););out center 350;`;
+    case 'cinema':
+      return `[out:json][timeout:12];(nwr["amenity"="cinema"](${STOCKHOLM_BBOX}););out center 150;`;
+    case 'library':
+      return `[out:json][timeout:12];(nwr["amenity"="library"](${STOCKHOLM_BBOX}););out center 150;`;
+    case 'mall':
+      return `[out:json][timeout:12];(nwr["shop"="mall"](${STOCKHOLM_BBOX}););out center 150;`;
+    case 'museum_historic':
+      return `[out:json][timeout:12];(nwr["tourism"="museum"]["name"](${STOCKHOLM_BBOX});nwr["historic"~"castle|palace|monument|memorial|manor|fort|ruins"]["name"](${STOCKHOLM_BBOX}););out center 200;`;
+    case 'train_station':
+      return `[out:json][timeout:12];(nwr["railway"~"station|halt"]["station"!="subway"]["name"](${STOCKHOLM_BBOX}););out center 150;`;
+    case 'tram_stop':
+      return `[out:json][timeout:12];(nwr["railway"="tram_stop"]["name"](${STOCKHOLM_BBOX}););out center 200;`;
+    case 'bus_stop':
+      return `[out:json][timeout:15];(nwr["amenity"="bus_station"]["name"](${STOCKHOLM_BBOX});node["highway"="bus_stop"]["name"](${STOCKHOLM_BBOX}););out center 400;`;
+  }
+}
+
+const categoryCache = new Map<PoiCategory, PoiItem[]>();
+
+export function clearPoiCache(): void {
+  categoryCache.clear();
+}
+
+interface OverpassElement {
+  id: number;
+  type: 'node' | 'way' | 'relation';
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+}
+
+async function fetchSingleCategory(
+  category: PoiCategory,
+  fetcher: typeof fetch
+): Promise<{ items: PoiItem[]; usedFallback: boolean }> {
+  const cached = categoryCache.get(category);
+  if (cached) {
+    return { items: cached, usedFallback: false };
+  }
+
+  const fallbackForCat = FALLBACK_POIS.filter((p) => p.category === category);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 9000);
+
+  try {
+    const query = buildCategoryOverpassQuery(category);
+    const response = await fetcher('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Overpass HTTP ${response.status}`);
+    }
+
+    const data = (await response.json()) as { elements?: OverpassElement[] };
+    const elements = data.elements ?? [];
+    const live: PoiItem[] = [];
+
+    for (const el of elements) {
+      if (!el.tags) continue;
+      const lat = el.lat ?? el.center?.lat;
+      const lng = el.lon ?? el.center?.lon;
+      if (lat === undefined || lng === undefined) continue;
+      const name = el.tags.name || el.tags.brand || POI_CATEGORY_META[category].shortLabel;
+      const address = [el.tags['addr:street'], el.tags['addr:housenumber']]
+        .filter(Boolean)
+        .join(' ');
+      const website = safePoiHttpUrl(el.tags.website || el.tags['contact:website']);
+      live.push({
+        id: `osm-${el.type}-${el.id}`,
+        name,
+        category,
+        lat,
+        lng,
+        osmId: String(el.id),
+        osmType: el.type,
+        address: address || undefined,
+        website,
+        source: 'osm',
+      });
+    }
+
+    if (live.length === 0) {
+      return { items: fallbackForCat, usedFallback: true };
+    }
+
+    // Always merge curated fallback items if not already present within 60m
+    const merged = [...live];
+    for (const fb of fallbackForCat) {
+      if (!merged.some((m) => haversineKm(m, fb) < 0.06)) {
+        merged.push(fb);
+      }
+    }
+
+    categoryCache.set(category, merged);
+    return { items: merged, usedFallback: false };
+  } catch {
+    // Do not permanently cache transient Overpass 429/network errors
+    return { items: fallbackForCat, usedFallback: true };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+export async function fetchPoisWithFallback(
+  categories: PoiCategory[],
+  fetcher: typeof fetch = fetch
+): Promise<{ pois: PoiItem[]; usedFallback: boolean }> {
+  if (categories.length === 0) {
+    return { pois: [], usedFallback: false };
+  }
+
+  const results = await Promise.all(
+    categories.map((cat) => fetchSingleCategory(cat, fetcher))
+  );
+
+  const pois: PoiItem[] = [];
+  let usedFallback = false;
+  for (const r of results) {
+    if (r.usedFallback) usedFallback = true;
+    pois.push(...r.items);
+  }
+
+  return { pois, usedFallback };
+}
+
+export function findNearestPoi(
+  point: LatLng,
+  pois: PoiItem[],
+  category: PoiCategory
+): { poi: PoiItem; distanceKm: number } | null {
+  const candidates = pois.filter((p) => p.category === category);
+  const pool =
+    candidates.length > 0
+      ? candidates
+      : FALLBACK_POIS.filter((p) => p.category === category);
+  if (pool.length === 0) return null;
+
+  let best = pool[0];
+  let bestDist = haversineKm(point, best);
+  for (let i = 1; i < pool.length; i++) {
+    const d = haversineKm(point, pool[i]);
+    if (d < bestDist) {
+      bestDist = d;
+      best = pool[i];
+    }
+  }
+  return { poi: best, distanceKm: bestDist };
+}
+
+export function buildOsmUrl(poi: PoiItem): string {
+  if (poi.osmId && poi.osmType) {
+    return `https://www.openstreetmap.org/${poi.osmType}/${poi.osmId}`;
+  }
+  return `https://www.openstreetmap.org/?mlat=${poi.lat.toFixed(5)}&mlon=${poi.lng.toFixed(5)}#map=17/${poi.lat.toFixed(5)}/${poi.lng.toFixed(5)}`;
+}
+
+export function buildGoogleMapsPlaceUrl(poi: PoiItem): string {
+  return `https://www.google.com/maps/search/?api=1&hl=en&query=${encodeURIComponent(`${poi.name}, Stockholm`)}`;
+}

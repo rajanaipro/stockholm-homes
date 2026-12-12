@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build & TypeScript cache
+dist/
+*.tsbuildinfo
+.vite/
+coverage/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
+
+# Agent scratch
+.superpowers/

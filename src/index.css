@@ -1,0 +1,108 @@
+@import 'tailwindcss';
+@import 'leaflet/dist/leaflet.css';
+
+:root {
+  --bg-app: #faf9f6;
+  --bg-surface: #ffffff;
+  --bg-muted: #f1efea;
+  --bg-hover: #e8e5dd;
+  --border-subtle: #e2dfd7;
+  --border-strong: #cbc6bb;
+  --text-primary: #182026;
+  --text-secondary: #3d4852;
+  --text-muted: #525d68;
+  --accent: #1e5b88;
+  --accent-hover: #17496e;
+  --accent-soft: #e6f0f7;
+  --warning: #a8580c;
+  --warning-soft: #fdf3e7;
+  --sl-red: #d71d24;
+  --sl-green: #179d4d;
+  --safety-high: #179d4d;
+  --safety-above: #1e5b88;
+  --safety-mixed: #d9822b;
+  --shadow-card: 0 1px 3px rgba(24, 32, 38, 0.08), 0 4px 12px rgba(24, 32, 38, 0.04);
+}
+
+[data-theme='dark'] {
+  --bg-app: #0f172a;
+  --bg-surface: #1e293b;
+  --bg-muted: #162033;
+  --bg-hover: #283548;
+  --border-subtle: #2d3b52;
+  --border-strong: #41526d;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --sl-red: #ef4444;
+  --sl-green: #22c55e;
+  --safety-high: #22c55e;
+  --safety-above: #38bdf8;
+  --safety-mixed: #f59e0b;
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leaflet theme harmonization */
+.leaflet-container {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--bg-muted);
+}
+
+/* Dark theme filter for pure OpenStreetMap tiles (no paid/Carto tile API) */
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.leaflet-popup-close-button {
+  color: var(--text-muted) !important;
+}
+
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent) !important;
+  color: var(--text-muted) !important;
+  font-size: 11px !important;
+}
+
+.leaflet-control-attribution a {
+  color: var(--accent) !important;
+}
