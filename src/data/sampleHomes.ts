@@ -34,7 +34,8 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "notes": "Eastern Södermalm, south-facing balcony, electricity & broadband included.",
     "extractionSource": "regex",
     "isSample": true,
-    "createdAt": "2026-12-13T08:00:00Z"
+    "createdAt": "2026-12-13T08:00:00Z",
+    "updatedAt": "2026-12-13T09:38:38.078Z"
   },
   {
     "id": "sample-qasa",
@@ -53,7 +54,7 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "closestTransitName": "Liljeholmen",
     "closestTransitLat": 59.3108,
     "closestTransitLng": 18.023,
-    "rentSek": 24951,
+    "rentSek": 23550,
     "sizeSqm": 109,
     "rooms": 5,
     "floor": "Duplex (2 floors)",
@@ -69,7 +70,8 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "notes": "Two sunny terraces near Årstadal quay, walking distance to Liljeholmen & Södermalm.",
     "extractionSource": "regex",
     "isSample": true,
-    "createdAt": "2026-12-13T08:05:00Z"
+    "createdAt": "2026-12-13T08:05:00Z",
+    "updatedAt": "2026-12-13T09:38:38.031Z"
   },
   {
     "id": "sample-residensportalen",
@@ -101,6 +103,7 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "notes": "Courtyard balcony in 1902 building, 2 min to Vasaparken, 4 min to T-bana.",
     "extractionSource": "regex",
     "isSample": true,
-    "createdAt": "2026-12-13T08:10:00Z"
+    "createdAt": "2026-12-13T08:10:00Z",
+    "updatedAt": "2026-12-13T09:38:42.454Z"
   }
 ];
