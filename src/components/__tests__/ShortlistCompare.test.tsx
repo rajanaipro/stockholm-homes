@@ -133,6 +133,16 @@ describe('ShortlistPanel and CompareModal', () => {
     expect(onSelectHome).toHaveBeenCalledWith(SAMPLE_HOMES[0].id);
 
     expect(screen.getByRole('button', { name: /Compare \(2\)/i })).toBeEnabled();
+
+    const toolbar = screen.getByTestId('shortlist-action-toolbar');
+    expect(toolbar).toHaveClass('sticky', 'top-0');
+
+    const streetViewLinks = screen.getAllByRole('link', { name: /Street View/i });
+    expect(streetViewLinks).toHaveLength(2);
+    expect(streetViewLinks[0]).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=')
+    );
   });
 
   it('CompareModal renders rent, SEK/sqm, commute breakdown, and nearest ICA/gym/salon', () => {
@@ -157,6 +167,13 @@ describe('ShortlistPanel and CompareModal', () => {
     expect(screen.getAllByRole('link', { name: /Safety Survey \(EN\)/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Rationale:/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Home →/i).length).toBeGreaterThan(0);
+
+    const compareStreetViewLinks = screen.getAllByRole('link', { name: /Street View/i });
+    expect(compareStreetViewLinks).toHaveLength(2);
+    expect(compareStreetViewLinks[0]).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=')
+    );
   });
 
   it('CompareModal closes on Escape key', () => {

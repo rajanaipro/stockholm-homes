@@ -7,7 +7,7 @@ import { buildGoogleMapsTransitUrl, computeCommute } from '../lib/commute';
 import { getSafetyTierLabel } from '../lib/areaFilters';
 import { findNeighborhoodForPoint } from '../lib/geo';
 import { findNearestPoi } from '../lib/overpass';
-import { sanitizeHttpUrl } from '../lib/shortlist';
+import { buildGoogleStreetViewUrl, sanitizeHttpUrl } from '../lib/shortlist';
 import type { OfficeLocation, PoiItem, SavedHome } from '../types';
 
 export interface CompareModalProps {
@@ -303,27 +303,40 @@ export function CompareModal({
                       {t('compare.links')}
                     </td>
                     {homes.map((h) => (
-                      <td key={h.id} className="py-2.5 px-3 space-x-3">
-                        {sanitizeHttpUrl(h.url) && (
+                      <td key={h.id} className="py-2.5 px-3">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          {sanitizeHttpUrl(h.url) && (
+                            <a
+                              href={sanitizeHttpUrl(h.url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold underline"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              {h.sourceSite} <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
                           <a
-                            href={sanitizeHttpUrl(h.url)}
+                            href={buildGoogleMapsTransitUrl(h, office)}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 font-semibold underline"
                             style={{ color: 'var(--accent)' }}
                           >
-                            {h.sourceSite} <ExternalLink className="w-3 h-3" />
+                            Google Maps <ExternalLink className="w-3 h-3" />
                           </a>
-                        )}
-                        <a
-                          href={buildGoogleMapsTransitUrl(h, office)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold underline"
-                          style={{ color: 'var(--accent)' }}
-                        >
-                          Google Maps <ExternalLink className="w-3 h-3" />
-                        </a>
+                          {Number.isFinite(h.lat) && Number.isFinite(h.lng) && (
+                            <a
+                              href={buildGoogleStreetViewUrl(h)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold underline"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              {t('shortlist.streetView')} <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                        </div>
                       </td>
                     ))}
                   </tr>

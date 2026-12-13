@@ -33,6 +33,11 @@ export function sanitizeHttpUrl(url: string): string {
   }
 }
 
+export function buildGoogleStreetViewUrl(point: LatLng): string {
+  const viewpoint = `${point.lat.toFixed(5)},${point.lng.toFixed(5)}`;
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(viewpoint)}`;
+}
+
 export function detectListingSource(url: string): string {
   const safe = sanitizeHttpUrl(url);
   if (!safe) return 'Manual';

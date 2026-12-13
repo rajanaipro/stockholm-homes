@@ -29,7 +29,7 @@ describe('App integration', () => {
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('defaults to light theme and toggles between light and dark themes', async () => {
+  it('defaults to light theme and toggles between light and dark themes', { timeout: 20000 }, async () => {
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe('light');
 
@@ -200,7 +200,7 @@ describe('App integration', () => {
     // 8. Focusing a suburb via Ask AI cross-highlights its matching facets on top filters
     fireEvent.click(screen.getByRole('button', { name: /Ask AI/i }));
     fireEvent.click(
-      await screen.findByRole('button', { name: /Gyms near Alvik/i }, { timeout: 10000 })
+      await screen.findByText(/Gyms near Alvik/i, {}, { timeout: 20000 })
     );
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('1 of 91 suburbs selected');

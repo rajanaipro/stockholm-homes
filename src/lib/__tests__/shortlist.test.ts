@@ -7,6 +7,7 @@ import {
   parseListingWithRegex,
 } from '../listingExtractor';
 import {
+  buildGoogleStreetViewUrl,
   buildShortlistPrintHtml,
   decodeSharePayload,
   detectListingSource,
@@ -483,5 +484,11 @@ describe('shortlist CSV, TSV, and PDF print exports', () => {
     expect(html).not.toContain('<script>alert("xss")</script>');
     expect(html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
     expect(html).toContain('&lt;b&gt;bold&lt;/b&gt; &amp; &quot;quotes&quot;');
+  });
+
+  it('builds a Google Street View URL for home coordinates', () => {
+    expect(buildGoogleStreetViewUrl({ lat: 59.314567, lng: 18.081234 })).toBe(
+      'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=59.31457%2C18.08123'
+    );
   });
 });

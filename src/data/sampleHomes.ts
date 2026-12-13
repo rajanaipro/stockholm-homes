@@ -35,7 +35,7 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "extractionSource": "regex",
     "isSample": true,
     "createdAt": "2026-12-13T08:00:00Z",
-    "updatedAt": "2026-12-13T09:38:38.078Z"
+    "updatedAt": "2026-12-13T09:46:51.826Z"
   },
   {
     "id": "sample-qasa",
@@ -71,7 +71,7 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "extractionSource": "regex",
     "isSample": true,
     "createdAt": "2026-12-13T08:05:00Z",
-    "updatedAt": "2026-12-13T09:38:38.031Z"
+    "updatedAt": "2026-12-13T09:46:51.624Z"
   },
   {
     "id": "sample-residensportalen",
@@ -104,6 +104,6 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "extractionSource": "regex",
     "isSample": true,
     "createdAt": "2026-12-13T08:10:00Z",
-    "updatedAt": "2026-12-13T09:38:42.454Z"
+    "updatedAt": "2026-12-13T09:46:51.659Z"
   }
 ];

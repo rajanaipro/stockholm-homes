@@ -32,6 +32,7 @@ import { findNeighborhoodForPoint } from '../lib/geo';
 import { extractPropertyListing, hasExtractedFeatures } from '../lib/listingExtractor';
 import { findNearestPoi } from '../lib/overpass';
 import {
+  buildGoogleStreetViewUrl,
   buildShortlistPrintHtml,
   detectListingSource,
   exportShortlistCsv,
@@ -622,9 +623,16 @@ export function ShortlistPanel({
   }
 
   return (
-    <div className="p-4 space-y-3" data-tour="shortlist-panel">
-      {/* Action Toolbar */}
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div data-tour="shortlist-panel">
+      {/* Frozen Action Toolbar */}
+      <div
+        data-testid="shortlist-action-toolbar"
+        className="sticky top-0 z-20 border-b px-4 py-2.5 flex flex-wrap items-center gap-1.5"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
         <button
           type="button"
           onClick={() => setShowForm((s) => !s)}
@@ -811,7 +819,8 @@ export function ShortlistPanel({
         />
       </div>
 
-      {/* Sample Banner */}
+      <div className="p-4 space-y-3">
+        {/* Sample Banner */}
       {hasSamples ? (
         <div
           className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-[11px] border"
@@ -1970,6 +1979,15 @@ export function ShortlistPanel({
                         >
                           {t('shortlist.drivingRoute')} <ExternalLink className="w-3 h-3" />
                         </a>
+                        <a
+                          href={buildGoogleStreetViewUrl(home)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold underline"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          {t('shortlist.streetView')} <ExternalLink className="w-3 h-3" />
+                        </a>
                       </>
                     );
                   })()}
@@ -1978,6 +1996,7 @@ export function ShortlistPanel({
             </motion.article>
           );
         })}
+      </div>
       </div>
     </div>
   );

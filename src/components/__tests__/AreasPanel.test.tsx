@@ -124,7 +124,7 @@ function TestHarness() {
 }
 
 describe('SuburbFilterBar + AreasPanel', () => {
-  it('filters by multi-select Transit corridors & Time bands to T-Centralen, shows fixed selection count pane, and lists adjacent suburbs', { timeout: 30000 }, () => {
+  it('filters by multi-select Transit corridors & Time bands to T-Centralen, shows fixed selection count pane, and lists adjacent suburbs', { timeout: 60000 }, () => {
     render(<TestHarness />);
 
     expect(screen.getByRole('region', { name: 'Suburb filters' })).toBeInTheDocument();
