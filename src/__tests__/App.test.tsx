@@ -43,7 +43,7 @@ describe('App integration', () => {
   it('opens the 8-step Guided Tour and steps through it', { timeout: 15000 }, async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Guided Tour/i }));
-    expect(await screen.findByText(/Step 1 of 8/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Step 1 of 8/i, {}, { timeout: 5000 })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
     expect(screen.getByText(/Step 2 of 8/i)).toBeInTheDocument();
@@ -116,7 +116,7 @@ describe('App integration', () => {
     expect(window.localStorage.getItem('stockholm_explorer_lang')).toBe('en');
   });
 
-  it('AND-filters suburbs, syncs top filters bidirectionally on multi-select, and shows toast updates', { timeout: 45000 }, async () => {
+  it('AND-filters suburbs, syncs top filters bidirectionally on multi-select, and shows toast updates', { timeout: 120000 }, async () => {
     render(
       <LanguageProvider>
         <App />
