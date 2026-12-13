@@ -4,7 +4,9 @@ import {
   computeCommuteWeatherDelay,
   computeWeatherAdvisory,
   describeWeatherCode,
+  describeWeatherShort,
   fetchStockholmWeather,
+  getWeatherSeasonPalette,
 } from '../weather';
 import type { LiveStockholmWeather } from '../../types';
 
@@ -186,5 +188,18 @@ describe('Stockholm live weather helper', () => {
       'Underground'
     );
     expect(mildDelay.totalExtra).toBe(0);
+  });
+
+  it('computes 4-season weather pill palettes and 1-2 word short descriptions', () => {
+    expect(getWeatherSeasonPalette(-1).season).toBe('winter');
+    expect(getWeatherSeasonPalette(7).season).toBe('autumn');
+    expect(getWeatherSeasonPalette(15).season).toBe('spring');
+    expect(getWeatherSeasonPalette(24).season).toBe('summer');
+
+    expect(describeWeatherShort(71, 14, 'en')).toBe('Snow');
+    expect(describeWeatherShort(71, 14, 'sv')).toBe('Snö');
+    expect(describeWeatherShort(63, 12, 'en')).toBe('Rain');
+    expect(describeWeatherShort(2, 34, 'en')).toBe('Windy');
+    expect(describeWeatherShort(0, 8, 'sv')).toBe('Klart');
   });
 });

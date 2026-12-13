@@ -49,13 +49,13 @@ export function getMetroStationIcon(
             ? '#BE185D'
             : '#179D4D';
   const glyph = lineKind === 'commuter' ? 'J' : 'T';
-  const size = lineKind === 'interchange' ? 22 : reachable ? 18 : 14;
-  const fontSize = lineKind === 'interchange' ? 11 : reachable ? 10 : 8;
-  const opacity = reachable ? 1 : 0.72;
+  const size = lineKind === 'interchange' ? 16 : reachable ? 13 : 11;
+  const fontSize = lineKind === 'interchange' ? 8.5 : reachable ? 7.5 : 6.5;
+  const opacity = reachable ? 0.86 : 0.58;
 
   const icon = L.divIcon({
     className: 'metro-t-marker',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:#ffffff;color:${borderColor};border:2px solid ${borderColor};box-shadow:0 1px 4px rgba(0,0,0,0.34);font-family:Inter,sans-serif;font-weight:900;font-size:${fontSize}px;opacity:${opacity};">${glyph}</div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:#ffffff;color:${borderColor};border:1.5px solid ${borderColor};box-shadow:0 1px 2px rgba(0,0,0,0.18);font-family:Inter,sans-serif;font-weight:900;font-size:${fontSize}px;opacity:${opacity};">${glyph}</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -(size / 2)],
@@ -85,19 +85,20 @@ export function getPoiMarkerIcon(category: PoiCategory, prominent = false): L.Di
             ? { bg: '#0D9488', badge: 'F', ring: 'rgba(13,148,136,0.32)', label: 'SL Ferry / Pier (F)' }
             : { bg: '#0284C7', badge: 'B', ring: 'rgba(2,132,199,0.32)', label: 'SL Bus (B)' };
 
-    const height = prominent ? 22 : 19;
-    const width = prominent ? 34 : 30;
-    const svgSize = prominent ? 11 : 10;
-    const fontSize = prominent ? 9.5 : 8.5;
+    const height = prominent ? 17 : 14;
+    const width = prominent ? 26 : 22;
+    const svgSize = prominent ? 9 : 7.5;
+    const fontSize = prominent ? 8 : 7;
+    const opacity = prominent ? 0.92 : 0.78;
     const shadow = prominent
-      ? `0 0 0 2px ${palette.ring}, 0 2px 5px rgba(0,0,0,0.36)`
-      : `0 1px 4px rgba(0,0,0,0.3)`;
+      ? `0 0 0 1.5px ${palette.ring}, 0 1px 3px rgba(0,0,0,0.2)`
+      : `0 1px 2px rgba(0,0,0,0.16)`;
 
     const glyph = POI_SVG_GLYPHS[category];
 
     const icon = L.divIcon({
       className: 'poi-logo-marker',
-      html: `<div style="display:flex;align-items:center;justify-content:center;gap:2px;width:${width}px;height:${height}px;border-radius:9999px;background:${palette.bg};color:#fff;border:1.5px solid #ffffff;box-shadow:${shadow};font-family:Inter,sans-serif;font-weight:800;font-size:${fontSize}px;" title="${palette.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg><span>${palette.badge}</span></div>`,
+      html: `<div style="display:flex;align-items:center;justify-content:center;gap:2px;width:${width}px;height:${height}px;border-radius:9999px;background:${palette.bg};color:#fff;border:1px solid rgba(255,255,255,0.85);box-shadow:${shadow};opacity:${opacity};font-family:Inter,sans-serif;font-weight:800;font-size:${fontSize}px;" title="${palette.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg><span>${palette.badge}</span></div>`,
       iconSize: [width, height],
       iconAnchor: [width / 2, height / 2],
       popupAnchor: [0, -(height / 2)],
@@ -113,12 +114,15 @@ export function getPoiMarkerIcon(category: PoiCategory, prominent = false): L.Di
 
   const meta = POI_CATEGORY_META[category];
   const glyph = POI_SVG_GLYPHS[category];
-  const size = prominent ? 24 : 20;
-  const svgSize = prominent ? 14 : 12;
-  const ring = prominent ? '0 0 0 2px rgba(2,132,199,0.3), 0 2px 6px rgba(0,0,0,0.34)' : '0 1px 4px rgba(0,0,0,0.28)';
+  const size = prominent ? 18 : 14;
+  const svgSize = prominent ? 10.5 : 8.5;
+  const opacity = prominent ? 0.92 : 0.78;
+  const ring = prominent
+    ? '0 0 0 1.5px rgba(2,132,199,0.22), 0 1px 3px rgba(0,0,0,0.2)'
+    : '0 1px 2px rgba(0,0,0,0.16)';
   const icon = L.divIcon({
     className: 'poi-logo-marker',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:6px;background:${meta.color};border:1.5px solid #ffffff;box-shadow:${ring};" title="${meta.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg></div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:4px;background:${meta.color};border:1px solid rgba(255,255,255,0.85);box-shadow:${ring};opacity:${opacity};" title="${meta.label}"><svg width="${svgSize}" height="${svgSize}" viewBox="0 0 14 14" aria-hidden="true">${glyph}</svg></div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -(size / 2)],

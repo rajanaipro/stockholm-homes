@@ -9,18 +9,21 @@ import {
   cacheAllStockholmData,
   clearPoiCache,
   fetchPoisWithFallback,
-  getPoiCategoryShortLabel,
   type CacheAllProgress,
 } from './lib/overpass';
 import {
+  buildLegendKnowledgeSnapshot,
   clearAllDataCache,
   loadAllCachedPois,
+  loadCachedLegendData,
   loadCachedRoadRouting,
   loadCachedSafetyData,
   loadCacheMeta,
+  saveCachedLegendData,
   type DataCacheMeta,
 } from './lib/dataCache';
 import { fetchStockholmWeather } from './lib/weather';
+import { getSuburbDrivingInfo } from './lib/driving';
 import { useLanguage } from './i18n/LanguageContext';
 import {
   decodeSharePayload,
@@ -43,16 +46,17 @@ import { StockholmMap } from './components/StockholmMap';
 import { SuburbFilterBar } from './components/SuburbFilterBar';
 import { TopBar } from './components/TopBar';
 import {
-  CENTRALEN_TIME_BANDS,
+  computeFilterFacets,
   filterNeighborhoods,
-  getCorridorLabel,
   getDirectToCentralenInfo,
-  getPoiFilterGroupLabel,
+  getDriveBandForKm,
+  getInterchangeFilterForCount,
   getTimeBandForMinutes,
   POI_FILTER_GROUPS,
   type CentralenTimeBandId,
   type CorridorOption,
   type DriveDistanceBandId,
+  type InterchangeFilterId,
   type LineFilter,
   type PoiFilterGroupId,
 } from './lib/areaFilters';
@@ -60,6 +64,7 @@ import {
   DEFAULT_MAX_COMMUTE_MINUTES,
   type AssistantAction,
   type LatLng,
+  type LegendKnowledgeSnapshot,
   type LiveStockholmWeather,
   type Neighborhood,
   type OfficeLocation,
@@ -67,6 +72,7 @@ import {
   type PoiItem,
   type RoadRoutingSnapshot,
   type SafetyRefreshSnapshot,
+  type SafetyTier,
   type SavedHome,
   type SharePayload,
   type ThemeMode,
@@ -98,6 +104,8 @@ export default function App() {
   const [selectedDriveBands, setSelectedDriveBands] = useState<DriveDistanceBandId[]>([]);
   const [selectedPoiGroups, setSelectedPoiGroups] = useState<PoiFilterGroupId[]>([]);
   const [selectedPoiCategories, setSelectedPoiCategories] = useState<PoiCategory[]>([]);
+  const [selectedSafetyTiers, setSelectedSafetyTiers] = useState<SafetyTier[]>([]);
+  const [selectedInterchanges, setSelectedInterchanges] = useState<InterchangeFilterId[]>([]);
 
   const [activeCategories, setActiveCategories] = useState<PoiCategory[]>([]);
   const [pois, setPois] = useState<PoiItem[]>([]);
@@ -128,6 +136,9 @@ export default function App() {
   const [dataCacheMeta, setDataCacheMeta] = useState<DataCacheMeta | null>(null);
   const [safetySnapshot, setSafetySnapshot] = useState<SafetyRefreshSnapshot | null>(null);
   const [roadSnapshot, setRoadSnapshot] = useState<RoadRoutingSnapshot | null>(null);
+  const [legendSnapshot, setLegendSnapshot] = useState<LegendKnowledgeSnapshot | null>(() =>
+    buildLegendKnowledgeSnapshot()
+  );
   const [isCachingAll, setIsCachingAll] = useState(false);
   const [cacheProgress, setCacheProgress] = useState<CacheAllProgress | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<{
@@ -153,6 +164,16 @@ export default function App() {
     });
     loadCachedRoadRouting().then((roads) => {
       if (!cancelled && roads) setRoadSnapshot(roads);
+    });
+    loadCachedLegendData().then((cachedLegend) => {
+      if (cancelled) return;
+      if (cachedLegend) {
+        setLegendSnapshot(cachedLegend);
+      } else {
+        const freshLegend = buildLegendKnowledgeSnapshot();
+        setLegendSnapshot(freshLegend);
+        void saveCachedLegendData(freshLegend);
+      }
     });
     return () => {
       cancelled = true;
@@ -316,7 +337,7 @@ export default function App() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const didInitFiltersRef = useRef(false);
 
-  function showToast(msg: string, durationMs = 5000) {
+  function showToast(msg: string, durationMs = 3000) {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
     }
@@ -332,45 +353,28 @@ export default function App() {
       didInitFiltersRef.current = true;
       return;
     }
-    const parts: string[] = [];
-    if (selectedCorridors.length > 0) {
-      parts.push(selectedCorridors.map((c) => getCorridorLabel(c, lang)).join(' + '));
-    }
-    if (selectedTimeBands.length > 0) {
-      const bandLabels = selectedTimeBands.map(
-        (id) => CENTRALEN_TIME_BANDS.find((b) => b.id === id)?.label ?? id
-      );
-      parts.push(`${bandLabels.join(' / ')} → T-Centralen`);
-    }
-    if (selectedPoiGroups.length > 0) {
-      parts.push(
-        `${t('filters.poisLabel')} ${selectedPoiGroups
-          .map((id) => getPoiFilterGroupLabel(id, lang))
-          .join(' + ')}`
-      );
-    }
-    if (selectedPoiCategories.length > 0) {
-      parts.push(
-        `${t('filters.amenitiesLabel')} ${selectedPoiCategories
-          .map((c) => getPoiCategoryShortLabel(c, lang))
-          .join(' + ')}`
-      );
-    }
-    if (areaSearch.trim()) parts.push(`"${areaSearch.trim()}"`);
     const summary =
-      parts.length > 0
-        ? `${t('filters.showingCount', {
-            shown: filteredAreas.length,
-            total: NEIGHBORHOODS.length,
-          })} · ${parts.join(' · ')}`
-        : t('filters.toastShowingAllRent', {
-            total: NEIGHBORHOODS.length,
-            min: minRentSek.toLocaleString(),
-            max: maxRentSek.toLocaleString(),
-          });
-    showToast(summary, 5000);
+      selectedNeighborhoodIds.length > 0
+        ? lang === 'sv'
+          ? `${selectedNeighborhoodIds.length} av ${NEIGHBORHOODS.length} stadsdelar valda`
+          : `${selectedNeighborhoodIds.length} of ${NEIGHBORHOODS.length} suburbs selected`
+        : lang === 'sv'
+          ? `${filteredAreas.length} av ${NEIGHBORHOODS.length} stadsdelar`
+          : `${filteredAreas.length} of ${NEIGHBORHOODS.length} suburbs`;
+    showToast(summary, 3000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [areaSearch, selectedCorridors, selectedTimeBands, selectedPoiGroups, selectedPoiCategories, minRentSek, maxRentSek]);
+  }, [
+    areaSearch,
+    selectedCorridors,
+    selectedMunicipalities,
+    selectedTimeBands,
+    selectedDriveBands,
+    selectedPoiGroups,
+    selectedPoiCategories,
+    selectedSafetyTiers,
+    selectedInterchanges,
+    selectedNeighborhoodIds,
+  ]);
 
   function handleToggleCategory(cat: PoiCategory) {
     setActiveCategories((prev) =>
@@ -406,42 +410,111 @@ export default function App() {
     }
   }
 
-  function handleToggleNeighborhood(hood: Neighborhood, source?: 'card' | 'compass') {
+  function handleClearSuburbsAndFilters() {
+    setSelectedNeighborhoodIds([]);
+    setAreaSearch('');
+    setSelectedCorridors([]);
+    setSelectedMunicipalities([]);
+    setSelectedTimeBands([]);
+    setSelectedDriveBands([]);
+    setSelectedPoiGroups([]);
+    setSelectedPoiCategories([]);
+    setSelectedSafetyTiers([]);
+    setSelectedInterchanges([]);
+  }
+
+  function handleClearAllFilters() {
+    handleClearSuburbsAndFilters();
+    setMinRentSek(DEFAULT_MIN_RENT_SEK);
+    setMaxRentSek(DEFAULT_MAX_RENT_SEK);
+  }
+
+  function handleToggleNeighborhood(hood: Neighborhood, _source?: 'card' | 'compass') {
     const exists = selectedNeighborhoodIds.includes(hood.id);
     const nextIds = exists
       ? selectedNeighborhoodIds.filter((id) => id !== hood.id)
       : [...selectedNeighborhoodIds, hood.id];
+    if (exists && nextIds.length === 0) {
+      handleClearSuburbsAndFilters();
+      return;
+    }
     setSelectedNeighborhoodIds(nextIds);
     if (!exists) {
       setFlyToTarget({ lat: hood.center.lat, lng: hood.center.lng });
     }
 
-    if (source === 'compass') {
-      const selectedHoods = NEIGHBORHOODS.filter((h) => nextIds.includes(h.id));
-      if (selectedHoods.length >= 2) {
-        setSelectedCorridors(Array.from(new Set(selectedHoods.map((h) => h.corridor))));
-        setSelectedTimeBands(
-          Array.from(
-            new Set(
-              selectedHoods.map((h) =>
-                getTimeBandForMinutes(getDirectToCentralenInfo(h).totalMinutes)
-              )
+    const selectedHoods = NEIGHBORHOODS.filter((h) => nextIds.includes(h.id));
+    if (selectedHoods.length >= 2) {
+      setSelectedCorridors(Array.from(new Set(selectedHoods.map((h) => h.corridor))));
+      setSelectedMunicipalities(Array.from(new Set(selectedHoods.map((h) => h.municipality))));
+      setSelectedTimeBands(
+        Array.from(
+          new Set(
+            selectedHoods.map((h) =>
+              getTimeBandForMinutes(getDirectToCentralenInfo(h).totalMinutes)
             )
           )
+        )
+      );
+      setSelectedDriveBands(
+        Array.from(
+          new Set(
+            selectedHoods.map((h) =>
+              getDriveBandForKm(getSuburbDrivingInfo(h, office, roadSnapshot).distanceKm)
+            )
+          )
+        )
+      );
+      setSelectedSafetyTiers(Array.from(new Set(selectedHoods.map((h) => h.safetyTier))));
+      setSelectedInterchanges(
+        Array.from(
+          new Set(
+            selectedHoods.map((h) =>
+              getInterchangeFilterForCount(getDirectToCentralenInfo(h).transfersCount)
+            )
+          )
+        )
+      );
+      if (areaSearch.trim()) {
+        setAreaSearch('');
+      }
+    } else if (selectedHoods.length === 1) {
+      const single = selectedHoods[0];
+      if (selectedCorridors.length > 0 && !selectedCorridors.includes(single.corridor)) {
+        setSelectedCorridors([...selectedCorridors, single.corridor]);
+      }
+      if (
+        selectedMunicipalities.length > 0 &&
+        !selectedMunicipalities.includes(single.municipality)
+      ) {
+        setSelectedMunicipalities([...selectedMunicipalities, single.municipality]);
+      }
+      if (selectedTimeBands.length > 0) {
+        const band = getTimeBandForMinutes(getDirectToCentralenInfo(single).totalMinutes);
+        if (!selectedTimeBands.includes(band)) {
+          setSelectedTimeBands([...selectedTimeBands, band]);
+        }
+      }
+      if (selectedDriveBands.length > 0) {
+        const driveBand = getDriveBandForKm(
+          getSuburbDrivingInfo(single, office, roadSnapshot).distanceKm
         );
-        if (areaSearch.trim()) {
-          setAreaSearch('');
+        if (!selectedDriveBands.includes(driveBand)) {
+          setSelectedDriveBands([...selectedDriveBands, driveBand]);
         }
-      } else if (selectedHoods.length === 1) {
-        const single = selectedHoods[0];
-        if (selectedCorridors.length > 0 && !selectedCorridors.includes(single.corridor)) {
-          setSelectedCorridors([...selectedCorridors, single.corridor]);
-        }
-        if (selectedTimeBands.length > 0) {
-          const band = getTimeBandForMinutes(getDirectToCentralenInfo(single).totalMinutes);
-          if (!selectedTimeBands.includes(band)) {
-            setSelectedTimeBands([...selectedTimeBands, band]);
-          }
+      }
+      if (
+        selectedSafetyTiers.length > 0 &&
+        !selectedSafetyTiers.includes(single.safetyTier)
+      ) {
+        setSelectedSafetyTiers([...selectedSafetyTiers, single.safetyTier]);
+      }
+      if (selectedInterchanges.length > 0) {
+        const interchangeId = getInterchangeFilterForCount(
+          getDirectToCentralenInfo(single).transfersCount
+        );
+        if (!selectedInterchanges.includes(interchangeId)) {
+          setSelectedInterchanges([...selectedInterchanges, interchangeId]);
         }
       }
     }
@@ -529,6 +602,8 @@ export default function App() {
         selectedDriveBands,
         selectedPoiGroups,
         selectedPoiCategories,
+        selectedSafetyTiers,
+        selectedInterchanges,
         pois: allKnownPois,
         roadSnapshot,
         office,
@@ -542,12 +617,22 @@ export default function App() {
       selectedDriveBands,
       selectedPoiGroups,
       selectedPoiCategories,
+      selectedSafetyTiers,
+      selectedInterchanges,
       allKnownPois,
       roadSnapshot,
       office,
       maxCommuteMinutes,
     ]
   );
+
+  useEffect(() => {
+    const visibleIds = new Set(filteredAreas.map((item) => item.hood.id));
+    setSelectedNeighborhoodIds((prev) => {
+      const next = prev.filter((id) => visibleIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [filteredAreas]);
 
   const hasActiveSuburbFilter = Boolean(
     areaSearch.trim() ||
@@ -556,13 +641,25 @@ export default function App() {
       selectedTimeBands.length > 0 ||
       selectedDriveBands.length > 0 ||
       selectedPoiGroups.length > 0 ||
-      selectedPoiCategories.length > 0
+      selectedPoiCategories.length > 0 ||
+      selectedSafetyTiers.length > 0 ||
+      selectedInterchanges.length > 0
   );
 
   const filteredNeighborhoodIds = useMemo(
     () => filteredAreas.map((f) => f.hood.id),
     [filteredAreas]
   );
+
+  const availableFacets = useMemo(() => {
+    if (selectedNeighborhoodIds.length > 0 && !hasActiveSuburbFilter) {
+      const focusedItems = filteredAreas.filter((item) =>
+        selectedNeighborhoodIds.includes(item.hood.id)
+      );
+      return focusedItems.length > 0 ? computeFilterFacets(focusedItems) : null;
+    }
+    return hasActiveSuburbFilter ? computeFilterFacets(filteredAreas) : null;
+  }, [hasActiveSuburbFilter, filteredAreas, selectedNeighborhoodIds]);
 
   function handleResetSuburbFilters() {
     setAreaSearch('');
@@ -572,6 +669,8 @@ export default function App() {
     setSelectedDriveBands([]);
     setSelectedPoiGroups([]);
     setSelectedPoiCategories([]);
+    setSelectedSafetyTiers([]);
+    setSelectedInterchanges([]);
   }
 
   function handleToggleMunicipality(municipality: string) {
@@ -658,16 +757,7 @@ export default function App() {
     });
 
     if (actions.focusNeighborhoodIds && actions.focusNeighborhoodIds.length > 0) {
-      const anyHidden = actions.focusNeighborhoodIds.some(
-        (id) => !filteredNeighborhoodIds.includes(id)
-      );
-      if (anyHidden) {
-        setAreaSearch('');
-        setSelectedCorridors([]);
-        setSelectedTimeBands([]);
-        setSelectedPoiGroups([]);
-        setSelectedPoiCategories([]);
-      }
+      handleResetSuburbFilters();
       setSelectedNeighborhoodIds(actions.focusNeighborhoodIds);
       setActiveTab('areas');
       const targetId = actions.highlightNeighborhoodId ?? actions.focusNeighborhoodIds[0];
@@ -775,12 +865,36 @@ export default function App() {
           selectedPoiCategories={selectedPoiCategories}
           onTogglePoiCategory={handleTogglePoiCategory}
           onClearPoiCategories={() => setSelectedPoiCategories([])}
+          selectedSafetyTiers={selectedSafetyTiers}
+          onToggleSafetyTier={(tier) => {
+            setSelectedSafetyTiers((prev) =>
+              prev.includes(tier) ? prev.filter((x) => x !== tier) : [...prev, tier]
+            );
+            if (activeTab !== 'areas') setActiveTab('areas');
+          }}
+          onClearSafetyTiers={() => setSelectedSafetyTiers([])}
+          selectedInterchanges={selectedInterchanges}
+          onToggleInterchange={(id) => {
+            setSelectedInterchanges((prev) =>
+              prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+            );
+            if (activeTab !== 'areas') setActiveTab('areas');
+          }}
+          onClearInterchanges={() => setSelectedInterchanges([])}
           minRentSek={minRentSek}
           maxRentSek={maxRentSek}
           onRentRangeChange={(min, max) => {
             setMinRentSek(min);
             setMaxRentSek(max);
           }}
+          onClearAllFilters={handleClearAllFilters}
+          availableFacets={availableFacets}
+          hasAnyActiveFilter={
+            hasActiveSuburbFilter ||
+            selectedNeighborhoodIds.length > 0 ||
+            minRentSek !== DEFAULT_MIN_RENT_SEK ||
+            maxRentSek !== DEFAULT_MAX_RENT_SEK
+          }
           liveWeather={liveWeather}
         />
 
@@ -866,6 +980,12 @@ export default function App() {
                   isPickingOffice={pickMode === 'office'}
                   poiStatus={poiStatus}
                   usedFallback={usedFallback}
+                  minRentSek={minRentSek}
+                  maxRentSek={maxRentSek}
+                  onRentRangeChange={(min, max) => {
+                    setMinRentSek(min);
+                    setMaxRentSek(max);
+                  }}
                 />
               )}
 
@@ -884,7 +1004,7 @@ export default function App() {
                   safetySnapshot={safetySnapshot}
                   onToggleNeighborhood={handleToggleNeighborhood}
                   onSelectAllNeighborhoods={(ids) => setSelectedNeighborhoodIds(ids)}
-                  onClearSelectedNeighborhoods={() => setSelectedNeighborhoodIds([])}
+                  onClearSelectedNeighborhoods={handleClearSuburbsAndFilters}
                 />
               )}
 
@@ -982,7 +1102,7 @@ export default function App() {
               onMapPick={handleMapPick}
               onSelectHome={handleSelectHome}
               onToggleNeighborhood={handleToggleNeighborhood}
-              onClearSelectedNeighborhoods={() => setSelectedNeighborhoodIds([])}
+              onClearSelectedNeighborhoods={handleClearSuburbsAndFilters}
               onResetSuburbFilters={handleResetSuburbFilters}
             />
           </main>
@@ -1026,6 +1146,7 @@ export default function App() {
             onClearDataCache={() => void handleClearDataCache()}
             isCachingAll={isCachingAll}
             safetySnapshot={safetySnapshot}
+            legendSnapshot={legendSnapshot}
           />
 
           {/* Docked / Slide-over Right Rental Sites & Sources Panel */}
@@ -1064,7 +1185,7 @@ export default function App() {
           </div>
         </div>
 
-        {/* Spring Frosted-Glass Bottom Popup (auto-fades after 5s with shrinking countdown bar) */}
+        {/* Spring Frosted-Glass Bottom Popup (auto-fades after 3s with shrinking countdown bar) */}
         <AnimatePresence>
           {toast && (
             <motion.div

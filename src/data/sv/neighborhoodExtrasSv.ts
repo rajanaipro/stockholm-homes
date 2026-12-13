@@ -6,6 +6,16 @@ export const NEIGHBORHOOD_EXTRAS_SV: Record<string, NeighborhoodExtra> = {
     annualEvents: ['Körsbärsblom på våren & sommarkonserter i Vasaparken', 'Rörstrandsgatans sommargågata (maj–sep)', 'Författarsamtal på Stadsbiblioteket'],
     localTips: ['Odenplan ger snabbt byte mellan gröna linjen och pendeltåg.', 'Rörstrandsgatan är livlig på kvällen medan Sibirien och Atlasområdet är lugnare kvarter.'],
   },
+  norrmalm: {
+    parksAndNature: ['Kungsträdgårdens körsbärsträd & vinterisbana', 'Kajpromenader längs Strömkajen & Nybroviken', 'Berzelii park'],
+    annualEvents: ['Körsbärsblomningen i Kungsträdgården (april)', 'Stockholms Kulturfestival & Smaka på Stockholm (sommar)', 'Nobelkonserter i Konserthuset (december)'],
+    localTips: ['Gå inomhus mellan T-Centralen, Sergels torg och Gallerian för att slippa kylan på vintern.', 'Klara och Blasieholmen har lugnare bostadskvarter alldeles intill citypulsen.'],
+  },
+  'gamla-stan': {
+    parksAndNature: ['Evert Taubes terrass vid vattnet på Riddarholmen', 'Skeppsbrons kajpromenad', 'Brända Tomten & Köpmantorget'],
+    annualEvents: ['Stortorgets julmarknad (nov–dec)', 'Stockholm Early Music Festival i Storkyrkan', 'Vaktavlösningen vid Kungliga Slottet'],
+    localTips: ['Sidogränderna Prästgatan och Kindstugatan är lugna även under högsäsong.', 'Gamla stans station tar dig en hållplats till T-Centralen på både röd och grön linje.'],
+  },
   kungsholmen: {
     parksAndNature: ['Rålambshovsparken (kajak, strand & gräsmatta)', 'Norr Mälarstrands 4 km strandpromenad', 'Kronobergsparken'],
     annualEvents: ['Stockholm Marathons målgångsstämning nära Stadshuset', 'Utomhusbio på sommaren i Rålambshovsparken', 'Nobelveckans ljusinstallationer vid Stadshuset (dec)'],

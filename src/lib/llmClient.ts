@@ -1,4 +1,11 @@
 import { detectDeviceModelProfile } from './llmDevice';
+import {
+  createChromeNanoSession,
+  generateWithChromeNano,
+  probeChromeGeminiNano,
+  type ChromeNanoAvailability,
+  type ChromeNanoSession,
+} from './chromeAi';
 import type { DeviceModelProfile, Language, LlmStatus } from '../types';
 
 const MODEL_CACHE_FLAG_KEY = 'stockholm_llm_downloaded_model';
@@ -13,7 +20,8 @@ export interface LlmClientState {
   profile: DeviceModelProfile;
   isDownloaded: boolean;
   isEnabled: boolean;
-  backend: 'webgpu' | 'wasm' | null;
+  backend: 'chrome-nano' | 'webgpu' | 'wasm' | null;
+  chromeNanoStatus: ChromeNanoAvailability;
   progress: LlmProgressState | null;
   error: string | null;
 }
@@ -24,6 +32,7 @@ class BrowserLlmClient {
   private worker: Worker | null = null;
   private listeners = new Set<Listener>();
   private state: LlmClientState;
+  private chromeSession: ChromeNanoSession | null = null;
   private pendingRequests = new Map<
     string,
     {
@@ -43,9 +52,17 @@ class BrowserLlmClient {
       isDownloaded,
       isEnabled: false,
       backend: null,
+      chromeNanoStatus: 'unavailable',
       progress: null,
       error: null,
     };
+    void this.probeBuiltInAi();
+  }
+
+  public async probeBuiltInAi(): Promise<ChromeNanoAvailability> {
+    const chromeNanoStatus = await probeChromeGeminiNano();
+    this.setState({ chromeNanoStatus });
+    return chromeNanoStatus;
   }
 
   private readDownloadedFlag(): string | null {
@@ -179,7 +196,39 @@ class BrowserLlmClient {
     this.pendingRequests.clear();
   }
 
-  public enableAndLoad(): void {
+  public async enableAndLoad(): Promise<void> {
+    const nanoStatus = await this.probeBuiltInAi();
+    if (nanoStatus === 'available' || nanoStatus === 'downloadable') {
+      try {
+        this.setState({
+          status: 'downloading',
+          progress: nanoStatus === 'available' ? null : { percent: 0 },
+          error: null,
+        });
+        this.chromeSession?.destroy?.();
+        this.chromeSession = await createChromeNanoSession({
+          onProgress: (percent) => {
+            this.setState({
+              status: 'downloading',
+              progress: { percent },
+            });
+          },
+        });
+        this.setState({
+          status: 'ready',
+          isEnabled: true,
+          backend: 'chrome-nano',
+          chromeNanoStatus: 'available',
+          progress: null,
+          error: null,
+        });
+        return;
+      } catch {
+        this.chromeSession?.destroy?.();
+        this.chromeSession = null;
+      }
+    }
+
     try {
       const worker = this.ensureWorker();
       this.setState({
@@ -198,6 +247,8 @@ class BrowserLlmClient {
   }
 
   public disableModel(): void {
+    this.chromeSession?.destroy?.();
+    this.chromeSession = null;
     this.terminateWorker();
     this.setState({
       status: 'disabled',
@@ -209,6 +260,8 @@ class BrowserLlmClient {
   }
 
   public async deleteLocalModelCache(): Promise<void> {
+    this.chromeSession?.destroy?.();
+    this.chromeSession = null;
     this.terminateWorker();
     this.writeDownloadedFlag(null);
 
@@ -241,7 +294,13 @@ class BrowserLlmClient {
     onToken: (partial: string) => void,
     lang: Language = 'en'
   ): Promise<string> {
-    if (!this.worker || this.state.status !== 'ready' || !this.state.isEnabled) {
+    if (this.state.status !== 'ready' || !this.state.isEnabled) {
+      return Promise.reject(new Error('Local AI is disabled.'));
+    }
+    if (this.state.backend === 'chrome-nano' && this.chromeSession) {
+      return generateWithChromeNano(this.chromeSession, question, context, onToken, lang);
+    }
+    if (!this.worker) {
       return Promise.reject(new Error('Local AI is disabled.'));
     }
     const id = `gen-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

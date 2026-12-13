@@ -37,21 +37,28 @@ export function ResourcesModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
             onClick={onClose}
-            className="absolute inset-0 z-[1290] bg-black/35 lg:hidden"
+            className="absolute inset-0 z-[1290] bg-black/35 backdrop-blur-[2px] lg:hidden"
             aria-hidden="true"
           />
           <motion.aside
             role="complementary"
             aria-labelledby="resources-panel-title"
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 24 }}
-            transition={{ duration: 0.18 }}
+            initial={{ opacity: 0, x: 56, scale: 0.985 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{
+              opacity: 0,
+              x: 48,
+              scale: 0.985,
+              transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
+            }}
+            transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.85 }}
             style={{
               width: `min(92vw, ${width}px)`,
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',
+              transformOrigin: 'right center',
             }}
             className="absolute inset-y-0 right-0 z-[1300] lg:static lg:inset-auto lg:h-full lg:shrink-0 border-l flex flex-col overflow-hidden shadow-xl lg:shadow-none"
           >
@@ -80,7 +87,12 @@ export function ResourcesModal({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-5">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: 0.05 }}
+            className="flex-1 overflow-y-auto p-3.5 space-y-5"
+          >
             <section className="space-y-2.5">
               <h3
                 className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
@@ -168,7 +180,7 @@ export function ResourcesModal({
                 ))}
               </div>
             </section>
-          </div>
+          </motion.div>
         </motion.aside>
         </>
       )}

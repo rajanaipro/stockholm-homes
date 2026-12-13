@@ -9,6 +9,7 @@ import {
   Dumbbell,
   Film,
   GraduationCap,
+  Info,
   Landmark,
   Layers,
   MapPin,
@@ -29,6 +30,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { DEFAULT_MAX_RENT_SEK, DEFAULT_MIN_RENT_SEK } from '../data/neighborhoods';
 import {
   getPoiCategoryShortLabel,
   POI_CATEGORY_META,
@@ -77,6 +79,9 @@ export interface LayerControlsProps {
   isPickingOffice: boolean;
   poiStatus: 'idle' | 'loading' | 'ready';
   usedFallback: boolean;
+  minRentSek?: number;
+  maxRentSek?: number;
+  onRentRangeChange?: (minRentSek: number, maxRentSek: number) => void;
 }
 
 export function LayerControls({
@@ -94,6 +99,9 @@ export function LayerControls({
   isPickingOffice,
   poiStatus,
   usedFallback,
+  minRentSek = DEFAULT_MIN_RENT_SEK,
+  maxRentSek = DEFAULT_MAX_RENT_SEK,
+  onRentRangeChange,
 }: LayerControlsProps) {
   const { lang, t } = useLanguage();
   return (
@@ -339,6 +347,76 @@ export function LayerControls({
           </div>
         </div>
 
+        {/* Rent Range Config (for rental site links only) */}
+        {onRentRangeChange && (
+          <div
+            className="pt-2.5 border-t space-y-1.5 text-[11px]"
+            style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--text-primary)' }}>
+                <span>{t('filters.rentLabel')}</span>
+                <span
+                  className="inline-flex items-center cursor-help"
+                  style={{ color: 'var(--text-muted)' }}
+                  title={`${t('filters.rentNote')} — ${t('filters.rentNoteTitle')}`}
+                  aria-label={t('filters.rentNote')}
+                >
+                  <Info className="w-3 h-3" />
+                </span>
+              </span>
+              {(minRentSek !== DEFAULT_MIN_RENT_SEK || maxRentSek !== DEFAULT_MAX_RENT_SEK) && (
+                <button
+                  type="button"
+                  onClick={() => onRentRangeChange(DEFAULT_MIN_RENT_SEK, DEFAULT_MAX_RENT_SEK)}
+                  className="text-[10px] underline font-semibold cursor-pointer"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {t('filters.clear')}
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                step={1000}
+                min={0}
+                max={maxRentSek}
+                aria-label={t('filters.rentMinAria')}
+                value={minRentSek}
+                onChange={(e) => onRentRangeChange(Math.max(0, Number(e.target.value) || 0), maxRentSek)}
+                className="w-24 rounded-md border px-2 py-1 text-[11px] tabular-nums"
+                style={{
+                  backgroundColor: 'var(--bg-app)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+              <span style={{ color: 'var(--text-muted)' }}>–</span>
+              <input
+                type="number"
+                step={1000}
+                min={minRentSek}
+                aria-label={t('filters.rentMaxAria')}
+                value={maxRentSek}
+                onChange={(e) =>
+                  onRentRangeChange(minRentSek, Math.max(minRentSek, Number(e.target.value) || minRentSek))
+                }
+                className="w-24 rounded-md border px-2 py-1 text-[11px] tabular-nums"
+                style={{
+                  backgroundColor: 'var(--bg-app)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+              <span style={{ color: 'var(--text-muted)' }}>{t('filters.rentCurrency')}</span>
+            </div>
+            <p className="text-[10px] italic" style={{ color: 'var(--text-muted)' }}>
+              {t('filters.rentNote')}
+            </p>
+          </div>
+        )}
+
         {/* Brief Stockholm Transit Badge Legend */}
         <div
           className="pt-2.5 border-t space-y-1 text-[11px]"
@@ -377,6 +455,33 @@ export function LayerControls({
                 F
               </span>
               <span><strong>{t('explore.symbol.F.name')}</strong> — {t('explore.symbol.F.desc')}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Safety Scores & Data Lineage */}
+        <div
+          className="pt-2.5 border-t space-y-1.5 text-[11px]"
+          style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+        >
+          <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            {t('explore.safetyLegendTitle')}
+          </div>
+          <p className="text-[10.5px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+            {t('explore.safetyLineage')}
+          </p>
+          <div className="space-y-1">
+            <div className="flex items-start gap-2">
+              <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: 'var(--safety-high)' }} aria-hidden="true" />
+              <span><strong>{t('explore.safetyHighName')}</strong> — {t('explore.safetyHighDesc')}</span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: 'var(--accent)' }} aria-hidden="true" />
+              <span><strong>{t('explore.safetyAboveAvgName')}</strong> — {t('explore.safetyAboveAvgDesc')}</span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: 'var(--warning)' }} aria-hidden="true" />
+              <span><strong>{t('explore.safetyMixedName')}</strong> — {t('explore.safetyMixedDesc')}</span>
             </div>
           </div>
         </div>

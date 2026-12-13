@@ -349,3 +349,28 @@ export interface RoadRoutingSnapshot {
   hubKey: string;
   bySuburbId: Record<string, { distanceKm: number; driveMinutes: number }>;
 }
+
+export interface LegendTransitSymbolEntry {
+  symbol: 'T' | 'J' | 'L' | 'B' | 'F';
+  nameEn: string;
+  nameSv: string;
+  descEn: string;
+  descSv: string;
+}
+
+export interface LegendSafetyTierEntry {
+  tier: SafetyTier;
+  labelEn: string;
+  labelSv: string;
+  descEn: string;
+  descSv: string;
+  suburbIds: string[];
+}
+
+export interface LegendKnowledgeSnapshot {
+  cachedAt: string;
+  transitSymbols: LegendTransitSymbolEntry[];
+  safetyLineageEn: string;
+  safetyLineageSv: string;
+  safetyTiers: LegendSafetyTierEntry[];
+}

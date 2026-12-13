@@ -25,6 +25,7 @@ import { FormattedAssistantText } from './FormattedAssistantText';
 import type {
   AssistantAction,
   AssistantMessage,
+  LegendKnowledgeSnapshot,
   LiveStockholmWeather,
   OfficeLocation,
   PoiItem,
@@ -54,6 +55,7 @@ export interface AssistantPanelProps {
   onClearDataCache?: () => void;
   isCachingAll?: boolean;
   safetySnapshot?: SafetyRefreshSnapshot | null;
+  legendSnapshot?: LegendKnowledgeSnapshot | null;
 }
 
 export function AssistantPanel({
@@ -79,6 +81,7 @@ export function AssistantPanel({
   onClearDataCache,
   isCachingAll = false,
   safetySnapshot = null,
+  legendSnapshot = null,
 }: AssistantPanelProps) {
   const { lang, svContent, t } = useLanguage();
   const starterPrompts = [
@@ -170,6 +173,7 @@ export function AssistantPanel({
       lang,
       svContent,
       safetySnapshot,
+      legendData: legendSnapshot,
     });
 
     if (retrieved.matchedNeighborhoodId) {
@@ -258,8 +262,9 @@ export function AssistantPanel({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
             onClick={onClose}
-            className="absolute inset-0 z-[1290] bg-black/35 lg:hidden"
+            className="absolute inset-0 z-[1290] bg-black/35 backdrop-blur-[2px] lg:hidden"
             aria-hidden="true"
           />
 
@@ -267,14 +272,20 @@ export function AssistantPanel({
             role="complementary"
             aria-labelledby="assistant-panel-title"
             data-tour="assistant-panel"
-            initial={{ opacity: 0, x: 28 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 28 }}
-            transition={{ duration: 0.18 }}
+            initial={{ opacity: 0, x: 56, scale: 0.985 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{
+              opacity: 0,
+              x: 48,
+              scale: 0.985,
+              transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
+            }}
+            transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.85 }}
             style={{
               width: `min(92vw, ${width}px)`,
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',
+              transformOrigin: 'right center',
             }}
             className="absolute inset-y-0 right-0 z-[1300] lg:static lg:inset-auto lg:h-full lg:shrink-0 border-l flex flex-col overflow-hidden shadow-2xl lg:shadow-none"
           >
@@ -338,7 +349,12 @@ export function AssistantPanel({
                             ? t('ai.statusDownloading')
                             : llmState.isEnabled
                               ? t('ai.statusEnabled', {
-                                  backend: llmState.backend === 'webgpu' ? 'WebGPU' : 'WASM',
+                                  backend:
+                                    llmState.backend === 'chrome-nano'
+                                      ? 'Gemini Nano'
+                                      : llmState.backend === 'webgpu'
+                                        ? 'WebGPU'
+                                        : 'WASM',
                                 })
                               : llmState.isDownloaded
                                 ? t('ai.statusCached')
@@ -373,6 +389,10 @@ export function AssistantPanel({
                           <span>
                             {llmState.profile.label} · {llmState.profile.sizeLabel}
                           </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
+                          <span>{t('ai.chromeNanoLabel')}</span>
+                          <span>{t(`ai.chromeNano.${llmState.chromeNanoStatus}`)}</span>
                         </div>
 
                         {llmState.status === 'downloading' && (

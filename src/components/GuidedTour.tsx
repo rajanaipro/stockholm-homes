@@ -48,8 +48,8 @@ export const TOUR_STEPS: TourStep[] = [
     tab: 'layers',
   },
   {
-    title: '70 Suburbs, Compass & Social Links',
-    body: 'Browse 70 Stockholm & Greater Stockholm suburbs with winter commute tips, clickable Adjacent Suburbs Compass, Qasa & Samtrygg rental links, and Instagram & YouTube area links.',
+    title: '72 Suburbs, Compass & Social Links',
+    body: 'Browse 72 Stockholm & Greater Stockholm suburbs with winter commute tips, clickable Adjacent Suburbs Compass, Qasa & Samtrygg rental links, and Instagram & YouTube area links.',
     titleKey: 'tour.step4.title',
     bodyKey: 'tour.step4.body',
     target: 'areas-panel',
@@ -253,7 +253,12 @@ export function GuidedTour({
         <>
           {/* Blurred/dimmed backdrop: 4-strip cutout around targetRect, or full backdrop if unmeasured */}
           {targetRect ? (
-            <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24 }}
+            >
               <div
                 aria-hidden="true"
                 onClick={onClose}
@@ -294,19 +299,37 @@ export function GuidedTour({
                 }}
               />
               {/* Glowing spotlight ring */}
-              <div
+              <motion.div
                 aria-hidden="true"
-                className="pointer-events-none fixed z-[2101] rounded-xl transition-all duration-200"
-                style={{
+                className="pointer-events-none fixed z-[2101] rounded-xl"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{
+                  opacity: 1,
+                  scale: 1,
                   top: targetRect.top,
                   left: targetRect.left,
                   width: targetRect.width,
                   height: Math.min(targetRect.height, vh - targetRect.top),
+                  boxShadow: [
+                    '0 0 0 3px rgba(0, 101, 189, 0.24)',
+                    '0 0 0 7px rgba(0, 101, 189, 0.36)',
+                    '0 0 0 3px rgba(0, 101, 189, 0.24)',
+                  ],
+                }}
+                exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }}
+                transition={{
+                  top: { type: 'spring', stiffness: 340, damping: 32 },
+                  left: { type: 'spring', stiffness: 340, damping: 32 },
+                  width: { type: 'spring', stiffness: 340, damping: 32 },
+                  height: { type: 'spring', stiffness: 340, damping: 32 },
+                  boxShadow: { duration: 2.2, repeat: Infinity, ease: 'easeInOut' },
+                  opacity: { duration: 0.2 },
+                }}
+                style={{
                   border: '2px solid var(--accent)',
-                  boxShadow: '0 0 0 4px rgba(0, 101, 189, 0.28)',
                 }}
               />
-            </>
+            </motion.div>
           ) : (
             <motion.div
               initial={{ opacity: 0 }}
@@ -323,10 +346,15 @@ export function GuidedTour({
             role="dialog"
             aria-modal="true"
             aria-labelledby="guided-tour-title"
-            initial={{ opacity: 0, y: 10, scale: 0.97 }}
+            initial={{ opacity: 0, y: 14, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.97 }}
-            transition={{ duration: 0.18 }}
+            exit={{
+              opacity: 0,
+              y: -10,
+              scale: 0.95,
+              transition: { duration: 0.16, ease: 'easeIn' },
+            }}
+            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
             className={`fixed z-[2102] w-[min(340px,calc(100vw-24px))] rounded-2xl border p-4 shadow-2xl space-y-3 ${
               cardPos.centered ? 'inset-x-0 mx-auto bottom-6 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2' : ''

@@ -441,3 +441,65 @@ export function computeDrivingWeatherDelay(
     reason: 'wet_cold',
   };
 }
+
+export type WeatherSeason = 'winter' | 'autumn' | 'spring' | 'summer';
+
+export interface WeatherSeasonPalette {
+  season: WeatherSeason;
+  bg: string;
+  border: string;
+  iconColor: string;
+}
+
+export function getWeatherSeasonPalette(tempC: number): WeatherSeasonPalette {
+  if (tempC <= 2) {
+    return {
+      season: 'winter',
+      bg: 'rgba(56, 189, 248, 0.16)',
+      border: 'rgba(56, 189, 248, 0.55)',
+      iconColor: '#0ea5e9',
+    };
+  }
+  if (tempC <= 10) {
+    return {
+      season: 'autumn',
+      bg: 'rgba(245, 158, 11, 0.16)',
+      border: 'rgba(245, 158, 11, 0.55)',
+      iconColor: '#d97706',
+    };
+  }
+  if (tempC <= 18) {
+    return {
+      season: 'spring',
+      bg: 'rgba(34, 197, 94, 0.16)',
+      border: 'rgba(34, 197, 94, 0.55)',
+      iconColor: '#16a34a',
+    };
+  }
+  return {
+    season: 'summer',
+    bg: 'rgba(249, 115, 22, 0.18)',
+    border: 'rgba(249, 115, 22, 0.6)',
+    iconColor: '#ea580c',
+  };
+}
+
+export function describeWeatherShort(
+  code: number,
+  windKmh: number,
+  lang: Language = 'en'
+): string {
+  const isSv = lang === 'sv';
+  if (code >= 95) return isSv ? 'Åska' : 'Storm';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+    return isSv ? 'Snö' : 'Snow';
+  }
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) {
+    return isSv ? 'Regn' : 'Rain';
+  }
+  if (code >= 51 && code <= 57) return isSv ? 'Duggregn' : 'Drizzle';
+  if (code === 45 || code === 48) return isSv ? 'Dimma' : 'Fog';
+  if (windKmh >= 30) return isSv ? 'Blåsigt' : 'Windy';
+  if (code === 0) return isSv ? 'Klart' : 'Clear';
+  return isSv ? 'Molnigt' : 'Cloudy';
+}

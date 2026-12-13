@@ -6,6 +6,16 @@ export const NEIGHBORHOOD_EXTRAS: Record<string, NeighborhoodExtra> = {
     annualEvents: ['Spring cherry blossoms & summer outdoor concerts in Vasaparken', 'Rörstrandsgatan summer pedestrian street (May–Sep)', 'Stockholm Literature & Library talks at Stadsbiblioteket'],
     localTips: ['Odenplan gives fast interchange between Green Line and Pendeltåg.', 'Rörstrandsgatan is lively in the evening, while Sibirien and Atlasområdet are quieter residential pockets.'],
   },
+  norrmalm: {
+    parksAndNature: ['Kungsträdgården cherry blossom avenue & winter ice rink', 'Strömkajen & Nybroviken waterfront walks', 'Berzelii Park'],
+    annualEvents: ['Kungsträdgården cherry blossom festival (Apr)', 'Stockholm Culture Festival & Taste of Stockholm (summer)', 'Nobel Week concerts at Konserthuset (Dec)'],
+    localTips: ['Walk underground between T-Centralen, Sergels Torg, and Gallerian to stay warm in winter.', 'Klara and Blasieholmen offer quieter residential corners right beside the city core.'],
+  },
+  'gamla-stan': {
+    parksAndNature: ['Evert Taubes Terrass waterfront sunset deck on Riddarholmen', 'Skeppsbron harbour promenade', 'Brända Tomten & Köpmantorget pocket squares'],
+    annualEvents: ['Stortorgets Julmarknad traditional Christmas market (Nov–Dec)', 'Stockholm Early Music Festival at Storkyrkan', 'Changing of the Guard at the Royal Palace'],
+    localTips: ['Side alleys like Prästgatan and Kindstugatan are peaceful even during peak tourist hours.', 'Gamla stan station connects directly to both Red and Green metro lines in one stop to T-Centralen.'],
+  },
   kungsholmen: {
     parksAndNature: ['Rålambshovsparken (kayaking, beach & open lawn)', 'Norr Mälarstrand 4 km waterfront promenade', 'Kronobergsparken hilltop'],
     annualEvents: ['Stockholm Marathon finish-area atmosphere near City Hall', 'Open-air summer cinema nights in Rålambshovsparken', 'Nobel Week city-hall light installations (Dec)'],

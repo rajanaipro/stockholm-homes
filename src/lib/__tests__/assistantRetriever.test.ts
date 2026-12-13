@@ -198,4 +198,26 @@ describe('assistantRetriever', () => {
     const suburbSec = todoRes.facts.find((f) => f.title.includes('Hornstull'));
     expect(suburbSec?.links?.some((l) => l.url.includes('qasa.se/se/'))).toBe(true);
   });
+
+  it('searches cached legend data for safety score methodology and transit symbols, cross-referencing areas', () => {
+    const safetyRes = retrieveAssistantResponse(
+      'How are safety scores calculated and what does above-average mean?',
+      baseCtx
+    );
+    expect(safetyRes.instantAnswer).toContain('Trygghetsmätningen');
+    expect(safetyRes.instantAnswer).toContain('Above-average');
+    expect(safetyRes.actions.focusNeighborhoodIds?.length).toBeGreaterThan(0);
+    expect(
+      safetyRes.facts.some((f) => f.title.includes('Safety Scores & Cross-Referenced Suburbs'))
+    ).toBe(true);
+
+    const transitRes = retrieveAssistantResponse(
+      'What do the transit legend symbols T J L B F mean?',
+      baseCtx
+    );
+    expect(transitRes.instantAnswer).toContain('Tunnelbana');
+    expect(transitRes.instantAnswer).toContain('Järnväg');
+    expect(transitRes.instantAnswer).toContain('Lokalbanor');
+    expect(transitRes.facts.some((f) => f.title.includes('Transit Legend Symbols'))).toBe(true);
+  });
 });

@@ -272,8 +272,11 @@ export function AreasPanel({
                   </span>
                   <div>
                     <h3 className="text-sm font-bold leading-snug">{hood.name}</h3>
+                    <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      {hood.municipality}
+                    </p>
                     <p className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                      {hood.municipality} · {hood.rentRangeSek}
+                      {hood.rentRangeSek}
                     </p>
                   </div>
                 </div>

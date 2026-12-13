@@ -53,6 +53,12 @@ describe('searchNormalize — diacritics, digraphs & transit synonyms', () => {
     expect(searchIds('Sankt Eriksplan')).toContain('vasastan');
     expect(searchIds('KTH')).toContain('ostermalm');
     expect(searchIds('Tvarbanan')).toContain('alvik');
+    expect(searchIds('Norrmalm')).toContain('norrmalm');
+    expect(searchIds('Hotorget')).toContain('norrmalm');
+    expect(searchIds('Sergels torg')).toContain('norrmalm');
+    expect(searchIds('T-Centralen')).toContain('norrmalm');
+    expect(searchIds('Gamla Stan')).toContain('gamla-stan');
+    expect(searchIds('Old Town')).toContain('gamla-stan');
   });
 
   it('resolves Ask AI suburbs and stations via diacritic-free, digraph, and synonym queries', () => {

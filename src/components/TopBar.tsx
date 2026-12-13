@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import { BookOpen, Compass, Moon, Sparkles, Sun } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { ThemeMode } from '../types';
@@ -50,10 +51,13 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button
+        <motion.button
           type="button"
           onClick={onToggleAssistant}
           aria-pressed={assistantOpen}
+          whileHover={{ y: -1, scale: 1.02 }}
+          whileTap={{ scale: 0.96 }}
+          transition={{ type: 'spring', stiffness: 460, damping: 26 }}
           className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 min-h-[38px] text-xs font-semibold transition-colors cursor-pointer"
           style={{
             backgroundColor: assistantOpen ? 'var(--accent)' : 'var(--bg-muted)',
@@ -70,11 +74,14 @@ export function TopBar({
               title={t('topbar.localAiEnabled')}
             />
           )}
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
           onClick={onStartTour}
+          whileHover={{ y: -1, scale: 1.02 }}
+          whileTap={{ scale: 0.96 }}
+          transition={{ type: 'spring', stiffness: 460, damping: 26 }}
           className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
           style={{
             backgroundColor: 'var(--accent-soft)',
@@ -85,12 +92,15 @@ export function TopBar({
           <Compass className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">{t('topbar.guidedTour')}</span>
           <span className="sm:hidden">{t('topbar.tourShort')}</span>
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
           onClick={onOpenResources}
           data-tour="resources-btn"
+          whileHover={{ y: -1, scale: 1.02 }}
+          whileTap={{ scale: 0.96 }}
+          transition={{ type: 'spring', stiffness: 460, damping: 26 }}
           className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
           style={{
             backgroundColor: 'var(--bg-muted)',
@@ -101,7 +111,7 @@ export function TopBar({
           <BookOpen className="w-3.5 h-3.5" />
           <span className="hidden md:inline">{t('topbar.resourcesFull')}</span>
           <span className="md:hidden">{t('topbar.resourcesShort')}</span>
-        </button>
+        </motion.button>
 
         <span
           className="hidden lg:inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums"

@@ -5,6 +5,7 @@ import { STATION_DETAILS } from '../data/stationDetails';
 import { haversineKm } from './commute';
 import {
   ALL_POI_CATEGORIES,
+  buildLegendKnowledgeSnapshot,
   CACHE_TTL_DAYS,
   type DataCacheMeta,
   loadCachedCategoryPois,
@@ -12,6 +13,7 @@ import {
   loadCachedSafetyData,
   loadCachedSourcePois,
   saveCachedCategoryPois,
+  saveCachedLegendData,
   saveCachedRoadRouting,
   saveCachedSafetyData,
   saveCachedSourcePois,
@@ -704,6 +706,7 @@ export async function cacheAllStockholmData(
   await Promise.all([overpassQueue(), wikipediaTask(), slTask(), safetyTask(), roadRoutingTask()]);
 
   if (!signal?.aborted) {
+    await saveCachedLegendData(buildLegendKnowledgeSnapshot());
     await fetchStockholmWeather();
   }
 
@@ -715,7 +718,14 @@ export async function cacheAllStockholmData(
     suburbsCount: NEIGHBORHOODS.length,
     stationsCount: METRO_STATIONS.length,
     stationDetailsCount: Object.keys(STATION_DETAILS).length,
-    sourcesCached: ['OpenStreetMap', 'Wikipedia (EN & SV)', 'SL', 'Polisen & Brå', 'OSRM Road'],
+    sourcesCached: [
+      'OpenStreetMap',
+      'Wikipedia (EN & SV)',
+      'SL',
+      'Polisen & Brå',
+      'OSRM Road',
+      'Legend (Transit & Safety)',
+    ],
     ttlDays: CACHE_TTL_DAYS,
   };
   if (!signal?.aborted) {

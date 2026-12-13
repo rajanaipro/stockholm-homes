@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FALLBACK_POIS } from '../data/fallbackPois';
 import { SAMPLE_HOMES } from '../data/sampleHomes';
 import { encodeSharePayload } from '../lib/shortlist';
@@ -61,7 +61,7 @@ describe('App integration', () => {
     expect(await screen.findByText(/Qasa \(incl\. Blocket Bostad\)/i)).toBeInTheDocument();
     expect(screen.getByText('Samtrygg')).toBeInTheDocument();
     expect(screen.getByText(/Bostadsförmedlingen i Stockholm/i)).toBeInTheDocument();
-    expect(screen.getByText(/Trygghetsmätningen/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Trygghetsmätningen/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('separator', { name: /Resize right panel/i })).toBeInTheDocument();
   });
 
@@ -107,5 +107,101 @@ describe('App integration', () => {
       await screen.findByText('Stockholm explorer for residents, expats and visitors.')
     ).toBeInTheDocument();
     expect(window.localStorage.getItem('stockholm_explorer_lang')).toBe('en');
+  });
+
+  it('AND-filters suburbs, syncs top filters bidirectionally on multi-select, and shows toast updates', { timeout: 15000 }, async () => {
+    render(
+      <LanguageProvider>
+        <App />
+      </LanguageProvider>
+    );
+
+    // 1. Municipality filter triggers simple floating toast and cross-highlights other filters
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by municipality' }));
+    fireEvent.click(screen.getByLabelText(/Solna/i));
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('5 of 91 suburbs');
+    });
+    expect(screen.getByRole('button', { name: 'Filter by transit' })).toHaveTextContent(
+      /Red North, Blue Line/
+    );
+    expect(
+      screen.getByRole('button', { name: 'Filter by number of interchanges' })
+    ).toHaveTextContent('Direct (0)');
+
+    // 2. Driving distance filter AND-combines and updates floating toast
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by driving distance' }));
+    fireEvent.click(screen.getByLabelText(/6–10 km/));
+    expect(screen.getByRole('status')).toHaveTextContent('4 of 91 suburbs');
+
+    // Clear filters and switch to Suburbs tab
+    fireEvent.click(screen.getByLabelText(/6–10 km/));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by municipality' }));
+    fireEvent.click(screen.getByLabelText(/Solna/i));
+    fireEvent.click(screen.getByRole('tab', { name: /Suburbs/i }));
+
+    // 3. Selecting 2 suburbs from cards updates Transit, Municipality, Time, and Driving filters + toast
+    fireEvent.click(screen.getByTitle('Toggle Vasastan'));
+    fireEvent.click(screen.getByTitle('Toggle Solna centrum'));
+
+    expect(screen.getByRole('button', { name: 'Filter by transit' })).toHaveTextContent(
+      /Inner City.*Blue Line/
+    );
+    expect(screen.getByRole('button', { name: 'Filter by municipality' })).toHaveTextContent(
+      /2 selected/
+    );
+    expect(screen.getByRole('button', { name: 'Filter by time to T-Centralen' })).not.toHaveTextContent(
+      'Any time'
+    );
+    expect(screen.getByRole('button', { name: 'Filter by driving distance' })).not.toHaveTextContent(
+      'Any distance'
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('2 of 91 suburbs selected');
+
+    // 4. Clearing selected suburbs also clears all suburb filters
+    const areasPanel = document.querySelector('[data-tour="areas-panel"]') as HTMLElement;
+    fireEvent.click(within(areasPanel).getByRole('button', { name: 'Clear' }));
+    expect(screen.getByRole('button', { name: 'Filter by transit' })).toHaveTextContent('All');
+    expect(screen.getByRole('button', { name: 'Filter by municipality' })).toHaveTextContent('All');
+    expect(screen.getByRole('button', { name: 'Filter by time to T-Centralen' })).toHaveTextContent(
+      'Any time'
+    );
+    expect(screen.getByRole('button', { name: 'Filter by driving distance' })).toHaveTextContent(
+      /Any/i
+    );
+    expect(screen.getByRole('tab', { name: /Suburbs \(91\)/i })).toBeInTheDocument();
+
+    // 5. Safety score filter AND-filters suburbs and updates floating toast
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by safety score' }));
+    fireEvent.click(screen.getByLabelText(/High safety/));
+    expect(screen.getByRole('status')).toHaveTextContent('40 of 91 suburbs');
+    expect(screen.getByRole('tab', { name: /Suburbs \(40\)/i })).toBeInTheDocument();
+
+    // 6. Outside "Clear filters" button resets active filters back to all 91 suburbs
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('tab', { name: /Suburbs \(91\)/i })).toBeInTheDocument();
+
+    // 7. Interchanges filter narrows suburbs and updates toast; Explore tab shows Rent config above legend
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by number of interchanges' }));
+    fireEvent.click(screen.getByLabelText(/Direct \(0\)/));
+    expect(screen.getByRole('status')).toHaveTextContent('78 of 91 suburbs');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    fireEvent.click(screen.getByRole('tab', { name: /Explore/i }));
+    expect(screen.getByText('(for rental sites only)')).toBeInTheDocument();
+
+    // 8. Focusing a suburb via Ask AI cross-highlights its matching facets on top filters
+    fireEvent.click(screen.getByRole('button', { name: /Ask AI/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Gyms near Alvik/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('1 of 91 suburbs selected');
+    });
+    expect(screen.getByRole('button', { name: 'Filter by transit' })).toHaveTextContent('Green West');
+    expect(screen.getByRole('button', { name: 'Filter by municipality' })).toHaveTextContent(
+      'Stockholms stad'
+    );
+    expect(screen.getByRole('button', { name: 'Filter by safety score' })).toHaveTextContent(
+      'High safety'
+    );
   });
 });

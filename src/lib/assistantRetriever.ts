@@ -10,6 +10,7 @@ import { getStationDetail } from '../data/stationDetails';
 import { FALLBACK_POIS } from '../data/fallbackPois';
 import { getCorridorLabel, getDirectToCentralenInfo } from './areaFilters';
 import { computeCommute, haversineKm } from './commute';
+import { buildLegendKnowledgeSnapshot } from './dataCache';
 import { pointInPolygon } from './geo';
 import {
   buildGoogleMapsPlaceUrl,
@@ -28,6 +29,7 @@ import type {
   AssistantFactSection,
   CitationLink,
   Language,
+  LegendKnowledgeSnapshot,
   LiveStockholmWeather,
   MetroStation,
   Neighborhood,
@@ -78,6 +80,7 @@ export interface RetrieverContext {
   lang?: Language;
   svContent?: SvContentPack | null;
   safetySnapshot?: import('../types').SafetyRefreshSnapshot | null;
+  legendData?: LegendKnowledgeSnapshot | null;
 }
 
 export interface RetrievedAssistantResult {
@@ -325,6 +328,120 @@ export function retrieveAssistantResponse(
     );
   const wantsCommute = /\b(commute|pendling|pendla|time|restid|minutes|minuter|weather|vader|winter|vinter|snow|sno|wind|vind|centralen|t-centralen|train|tag)\b/.test(norm);
   const wantsSafety = /\b(safe|safety|trygg|trygghet|saker|sakerhet|crime|police|polis|rent|hyra|price|cost|sek|kr)\b/.test(norm);
+  const wantsSafetyLegend =
+    /\b(lineage|methodology|calculated|calculate|how are safety|safety score|safety scores|safety tier|safety tiers|above average|above-average|mixed|high safety|trygghetsbetyg|datakallor|beraknas|over medel|blandad|hog trygghet|trygghetsmatningen|kolada|n07403|utsatta)\b/.test(
+      norm
+    ) ||
+    (wantsSafety && matchedHoods.length === 0 && matchedStations.length === 0);
+  const wantsTransitLegend =
+    /\b(legend|symbol|symbols|trafiksymboler|jarnvag|lokalbanor|farja)\b/.test(norm) ||
+    (/\b(mean|stand for|betyder)\b/.test(norm) && /\b(t|j|l|b|f)\b/.test(norm));
+
+  if (wantsSafetyLegend || wantsTransitLegend) {
+    const legend = ctx.legendData ?? buildLegendKnowledgeSnapshot();
+    const hoodNameById = new Map(NEIGHBORHOODS.map((h) => [h.id, h.name]));
+    const formatSuburbSamples = (ids: string[], limit = 6) => {
+      const names = ids.map((id) => hoodNameById.get(id) ?? id).slice(0, limit);
+      const extra = ids.length > limit ? (isSv ? ` (+${ids.length - limit} till)` : ` (+${ids.length - limit} more)`) : '';
+      return `${names.join(', ')}${extra}`;
+    };
+
+    const facts: AssistantFactSection[] = [];
+    const answerParts: string[] = [];
+    let focusIds: string[] | undefined;
+
+    if (wantsSafetyLegend) {
+      const lineage = isSv ? legend.safetyLineageSv : legend.safetyLineageEn;
+      answerParts.push(lineage);
+
+      const requestedTier = /\b(mixed|blandad)\b/.test(norm)
+        ? 'mixed'
+        : /\b(above average|above-average|over medel)\b/.test(norm)
+          ? 'above-average'
+          : /\b(high safety|hog trygghet)\b/.test(norm)
+            ? 'high'
+            : null;
+
+      if (matchedHoods.length === 1) {
+        const rawHood = matchedHoods[0];
+        const hood = localizeHoodForRetriever(rawHood, lang, ctx.svContent);
+        const tierEntry = legend.safetyTiers.find((t) => t.tier === rawHood.safetyTier);
+        if (tierEntry) {
+          const tierLabel = isSv ? tierEntry.labelSv : tierEntry.labelEn;
+          const tierDesc = isSv ? tierEntry.descSv : tierEntry.descEn;
+          answerParts.push(
+            isSv
+              ? `${hood.name} har nivån ${tierLabel} (${tierEntry.suburbIds.length} av ${NEIGHBORHOODS.length} stadsdelar): ${tierDesc} ${hood.safetyNote}`
+              : `${hood.name} is rated ${tierLabel} (${tierEntry.suburbIds.length} of ${NEIGHBORHOODS.length} suburbs): ${tierDesc} ${hood.safetyNote}`
+          );
+          focusIds = [rawHood.id];
+        }
+      } else if (requestedTier) {
+        const tierEntry = legend.safetyTiers.find((t) => t.tier === requestedTier);
+        if (tierEntry) {
+          const tierLabel = isSv ? tierEntry.labelSv : tierEntry.labelEn;
+          const tierDesc = isSv ? tierEntry.descSv : tierEntry.descEn;
+          answerParts.push(
+            isSv
+              ? `${tierLabel} (${tierEntry.suburbIds.length} stadsdelar): ${tierDesc} Exempel: ${formatSuburbSamples(tierEntry.suburbIds)}.`
+              : `${tierLabel} (${tierEntry.suburbIds.length} suburbs): ${tierDesc} Examples: ${formatSuburbSamples(tierEntry.suburbIds)}.`
+          );
+          focusIds = tierEntry.suburbIds.slice(0, 6);
+        }
+      }
+
+      facts.push({
+        title: isSv ? 'Trygghetsbetyg & områden (från lokal cache)' : 'Safety Scores & Cross-Referenced Suburbs',
+        items: legend.safetyTiers.map((tierEntry) => {
+          const label = isSv ? tierEntry.labelSv : tierEntry.labelEn;
+          const desc = isSv ? tierEntry.descSv : tierEntry.descEn;
+          return `${label} (${tierEntry.suburbIds.length}): ${desc} — ${formatSuburbSamples(tierEntry.suburbIds, 5)}`;
+        }),
+        links: getNeighborhoodCitations(lang),
+      });
+    }
+
+    if (wantsTransitLegend) {
+      const symbolCrossRef: Record<'T' | 'J' | 'L' | 'B' | 'F', string> = {
+        T: 'Norrmalm, Vasastan, Östermalm, Södermalm, Alvik',
+        J: 'Odenplan, Älvsjö, Solna centrum, Flemingsberg, Märsta',
+        L: 'Alvik, Liljeholmen, Sickla, Solna centrum, Lidingö',
+        B: 'Nacka, Tyresö, Danderyd, Täby, Bromma',
+        F: 'Hjorthagen (Ropsten), Hammarby Sjöstad, Norrmalm (Strömkajen), Gröndal',
+      };
+      answerParts.push(
+        isSv
+          ? `Trafiksymbolerna på kartan står för: ${legend.transitSymbols.map((s) => `${s.symbol} (${s.nameSv}: ${s.descSv})`).join(' · ')}.`
+          : `The map transit symbols stand for: ${legend.transitSymbols.map((s) => `${s.symbol} (${s.nameEn}: ${s.descEn})`).join(' · ')}.`
+      );
+      facts.push({
+        title: isSv ? 'Trafiksymboler & exempelområden' : 'Transit Legend Symbols & Example Suburbs',
+        items: legend.transitSymbols.map((s) =>
+          isSv
+            ? `${s.symbol} · ${s.nameSv} — ${s.descSv} (t.ex. ${symbolCrossRef[s.symbol]})`
+            : `${s.symbol} · ${s.nameEn} — ${s.descEn} (e.g. ${symbolCrossRef[s.symbol]})`
+        ),
+      });
+    }
+
+    const instantAnswer = answerParts.join(' ');
+    return {
+      instantAnswer,
+      facts,
+      llmContext: `${instantAnswer}\n\n${facts.map((f) => `${f.title}:\n${f.items.join('\n')}`).join('\n\n')}`,
+      actions: {
+        ...(focusIds
+          ? {
+              focusNeighborhoodIds: focusIds,
+              highlightNeighborhoodId: focusIds[0],
+            }
+          : {}),
+        summaryLabels: focusIds ? focusIds.map((id) => hoodNameById.get(id) ?? id) : [],
+      },
+      matchedNeighborhoodId: focusIds?.length === 1 ? focusIds[0] : undefined,
+    };
+  }
+
   const wantsCompare =
     /\b(compare|comparison|versus|vs|difference|differences|better|rank|side by side|jamfor|jamfora|jamforelse|skillnad|skillnader|battre|basta)\b/.test(
       norm

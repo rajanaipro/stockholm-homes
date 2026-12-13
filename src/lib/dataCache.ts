@@ -1,5 +1,8 @@
+import { NEIGHBORHOODS } from '../data/neighborhoods';
+import { TRANSLATIONS } from '../i18n/translations';
 import type {
   Language,
+  LegendKnowledgeSnapshot,
   LiveStockholmWeather,
   PoiCategory,
   PoiItem,
@@ -243,6 +246,95 @@ export async function loadCachedRoadRouting(
 
 export async function saveCachedRoadRouting(snapshot: RoadRoutingSnapshot): Promise<void> {
   await kvSet('roads', {
+    data: snapshot,
+    cachedAt: new Date().toISOString(),
+  });
+}
+
+export function buildLegendKnowledgeSnapshot(): LegendKnowledgeSnapshot {
+  const en = TRANSLATIONS.en;
+  const sv = TRANSLATIONS.sv;
+  return {
+    cachedAt: new Date().toISOString(),
+    transitSymbols: [
+      {
+        symbol: 'T',
+        nameEn: 'Tunnelbana',
+        nameSv: 'Tunnelbana',
+        descEn: en['explore.symbol.T.desc'],
+        descSv: sv['explore.symbol.T.desc'],
+      },
+      {
+        symbol: 'J',
+        nameEn: en['explore.symbol.J.name'],
+        nameSv: sv['explore.symbol.J.name'],
+        descEn: en['explore.symbol.J.desc'],
+        descSv: sv['explore.symbol.J.desc'],
+      },
+      {
+        symbol: 'L',
+        nameEn: en['explore.symbol.L.name'],
+        nameSv: sv['explore.symbol.L.name'],
+        descEn: en['explore.symbol.L.desc'],
+        descSv: sv['explore.symbol.L.desc'],
+      },
+      {
+        symbol: 'B',
+        nameEn: en['explore.symbol.B.name'],
+        nameSv: sv['explore.symbol.B.name'],
+        descEn: en['explore.symbol.B.desc'],
+        descSv: sv['explore.symbol.B.desc'],
+      },
+      {
+        symbol: 'F',
+        nameEn: en['explore.symbol.F.name'],
+        nameSv: sv['explore.symbol.F.name'],
+        descEn: en['explore.symbol.F.desc'],
+        descSv: sv['explore.symbol.F.desc'],
+      },
+    ],
+    safetyLineageEn: en['explore.safetyLineage'],
+    safetyLineageSv: sv['explore.safetyLineage'],
+    safetyTiers: [
+      {
+        tier: 'high',
+        labelEn: en['explore.safetyHighName'],
+        labelSv: sv['explore.safetyHighName'],
+        descEn: en['explore.safetyHighDesc'],
+        descSv: sv['explore.safetyHighDesc'],
+        suburbIds: NEIGHBORHOODS.filter((h) => h.safetyTier === 'high').map((h) => h.id),
+      },
+      {
+        tier: 'above-average',
+        labelEn: en['explore.safetyAboveAvgName'],
+        labelSv: sv['explore.safetyAboveAvgName'],
+        descEn: en['explore.safetyAboveAvgDesc'],
+        descSv: sv['explore.safetyAboveAvgDesc'],
+        suburbIds: NEIGHBORHOODS.filter((h) => h.safetyTier === 'above-average').map((h) => h.id),
+      },
+      {
+        tier: 'mixed',
+        labelEn: en['explore.safetyMixedName'],
+        labelSv: sv['explore.safetyMixedName'],
+        descEn: en['explore.safetyMixedDesc'],
+        descSv: sv['explore.safetyMixedDesc'],
+        suburbIds: NEIGHBORHOODS.filter((h) => h.safetyTier === 'mixed').map((h) => h.id),
+      },
+    ],
+  };
+}
+
+export async function loadCachedLegendData(
+  ignoreExpiry = false
+): Promise<LegendKnowledgeSnapshot | null> {
+  const record = await kvGet<{ data: LegendKnowledgeSnapshot; cachedAt: string }>('legend');
+  if (!record?.data) return null;
+  if (!ignoreExpiry && !isCacheFresh(record.cachedAt)) return null;
+  return record.data;
+}
+
+export async function saveCachedLegendData(snapshot: LegendKnowledgeSnapshot): Promise<void> {
+  await kvSet('legend', {
     data: snapshot,
     cachedAt: new Date().toISOString(),
   });

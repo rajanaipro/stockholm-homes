@@ -191,6 +191,5 @@ describe('SuburbFilterBar + AreasPanel', () => {
     expect(screen.getByRole('button', { name: 'Filter by time to T-Centralen' })).not.toHaveTextContent(
       'Any time'
     );
-    expect(screen.getByText('(for rental sites only)')).toBeInTheDocument();
   });
 });

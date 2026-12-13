@@ -30,10 +30,10 @@ describe('i18n translations & Swedish data pack completeness', () => {
       );
     }
 
-    expect(translate('sv', 'tabs.areas', { count: 70 })).toBe('Områden (70)');
+    expect(translate('sv', 'tabs.areas', { count: 72 })).toBe('Stadsdelar (72)');
   });
 
-  it('covers 100% of all 70 suburbs, 70 extras, and 88 stations in Swedish packs', () => {
+  it('covers 100% of all 72 suburbs, 72 extras, and 88 stations in Swedish packs', () => {
     for (const hood of NEIGHBORHOODS) {
       expect(
         SV_CONTENT_PACK.neighborhoods[hood.id],

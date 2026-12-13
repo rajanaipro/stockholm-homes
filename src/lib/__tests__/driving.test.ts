@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CENTRALEN_DESTINATION } from '../../data/metro';
 import { NEIGHBORHOODS } from '../../data/neighborhoods';
-import { filterNeighborhoods, MUNICIPALITY_OPTIONS } from '../areaFilters';
+import {
+  computeFilterFacets,
+  filterNeighborhoods,
+  getDriveBandForKm,
+  MUNICIPALITY_OPTIONS,
+} from '../areaFilters';
 import {
   buildGoogleMapsDrivingUrl,
   estimateStockholmDriving,
@@ -122,5 +127,48 @@ describe('driving distance, car weather delays & municipality filter', () => {
 
     const url = buildGoogleMapsDrivingUrl(NEIGHBORHOODS[0].center, CENTRALEN_DESTINATION);
     expect(url).toContain('travelmode=driving');
+  });
+
+  it('maps drive distances to bands and AND-combines all non-rental filters', () => {
+    expect(getDriveBandForKm(2.5)).toBe('0-5');
+    expect(getDriveBandForKm(8)).toBe('6-10');
+    expect(getDriveBandForKm(15)).toBe('11-20');
+    expect(getDriveBandForKm(28)).toBe('21-35');
+    expect(getDriveBandForKm(42)).toBe('35+');
+
+    const combined = filterNeighborhoods({
+      search: '',
+      selectedCorridors: ['Inner City'],
+      selectedMunicipalities: ['Stockholms stad'],
+      selectedTimeBands: ['11-15'],
+      selectedDriveBands: ['0-5'],
+      selectedPoiGroups: ['grocery'],
+      lineFilter: 'all',
+      office: CENTRALEN_DESTINATION,
+      maxCommuteMinutes: 60,
+    });
+    expect(combined.length).toBeGreaterThan(0);
+    expect(
+      combined.every(
+        (item) =>
+          item.hood.corridor === 'Inner City' &&
+          item.hood.municipality === 'Stockholms stad' &&
+          item.directCentralen.totalMinutes >= 11 &&
+          item.directCentralen.totalMinutes <= 15 &&
+          item.driving.distanceKm <= 5
+      )
+    ).toBe(true);
+
+    const solna = filterNeighborhoods({
+      search: '',
+      selectedMunicipalities: ['Solna'],
+      lineFilter: 'all',
+      office: CENTRALEN_DESTINATION,
+      maxCommuteMinutes: 60,
+    });
+    const facets = computeFilterFacets(solna);
+    expect(facets.corridors).toEqual(['Red North', 'Blue Line']);
+    expect(facets.interchanges).toEqual(['0']);
+    expect(facets.counts.interchanges['0']).toBe(5);
   });
 });

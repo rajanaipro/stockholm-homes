@@ -5,6 +5,7 @@ import {
   isCacheFresh,
   loadAllCachedPois,
   loadCachedCategoryPois,
+  loadCachedLegendData,
   loadCachedRoadRouting,
   loadCachedSafetyData,
   loadCachedSourcePois,
@@ -181,6 +182,7 @@ describe('dataCache & cacheAllStockholmData', () => {
       'SL',
       'Polisen & Brå',
       'OSRM Road',
+      'Legend (Transit & Safety)',
     ]);
     expect(meta.stationsCount).toBeGreaterThanOrEqual(125);
     expect(progressCalls[progressCalls.length - 1]).toBe(27);
@@ -195,5 +197,12 @@ describe('dataCache & cacheAllStockholmData', () => {
     const roads = await loadCachedRoadRouting();
     expect(roads).not.toBeNull();
     expect(roads?.bySuburbId[NEIGHBORHOODS[0].id]?.distanceKm).toBe(1.5);
+
+    const legend = await loadCachedLegendData();
+    expect(legend).not.toBeNull();
+    expect(legend?.transitSymbols.map((s) => s.symbol)).toEqual(['T', 'J', 'L', 'B', 'F']);
+    const totalSuburbsInTiers =
+      legend?.safetyTiers.reduce((sum, t) => sum + t.suburbIds.length, 0) ?? 0;
+    expect(totalSuburbsInTiers).toBe(NEIGHBORHOODS.length);
   });
 });

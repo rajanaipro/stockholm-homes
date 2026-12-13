@@ -21,6 +21,7 @@ import {
   type PoiCategory,
   type PoiItem,
   type RoadRoutingSnapshot,
+  type SafetyTier,
 } from '../types';
 
 export type PoiFilterGroupId =
@@ -171,6 +172,47 @@ export function getTimeBandForMinutes(minutes: number): CentralenTimeBandId {
   return match ? match.id : '60+';
 }
 
+export function getDriveBandForKm(km: number): DriveDistanceBandId {
+  const match = DRIVE_DISTANCE_BANDS.find((b) => km >= b.min && km <= b.max);
+  return match ? match.id : '35+';
+}
+
+export const SAFETY_TIER_OPTIONS: Array<{ id: SafetyTier; labelEn: string; labelSv: string }> = [
+  { id: 'high', labelEn: 'High safety', labelSv: 'Hög trygghet' },
+  { id: 'above-average', labelEn: 'Above-average', labelSv: 'Över medel' },
+  { id: 'mixed', labelEn: 'Mixed', labelSv: 'Blandad' },
+];
+
+export function getSafetyTierLabel(tier: SafetyTier, lang: Language = 'en'): string {
+  const found = SAFETY_TIER_OPTIONS.find((o) => o.id === tier);
+  if (!found) return tier;
+  return lang === 'sv' ? found.labelSv : found.labelEn;
+}
+
+export type InterchangeFilterId = '0' | '1' | '2+';
+
+export const INTERCHANGE_OPTIONS: Array<{
+  id: InterchangeFilterId;
+  labelEn: string;
+  labelSv: string;
+}> = [
+  { id: '0', labelEn: 'Direct (0)', labelSv: 'Direkt (0)' },
+  { id: '1', labelEn: '1 interchange', labelSv: '1 byte' },
+  { id: '2+', labelEn: '2+ interchanges', labelSv: '2+ byten' },
+];
+
+export function getInterchangeFilterForCount(transfersCount: number): InterchangeFilterId {
+  if (transfersCount <= 0) return '0';
+  if (transfersCount === 1) return '1';
+  return '2+';
+}
+
+export function getInterchangeLabel(id: InterchangeFilterId, lang: Language = 'en'): string {
+  const found = INTERCHANGE_OPTIONS.find((o) => o.id === id);
+  if (!found) return id;
+  return lang === 'sv' ? found.labelSv : found.labelEn;
+}
+
 export interface DirectCentralenInfo {
   station: MetroStation;
   walkMinutes: number;
@@ -259,6 +301,8 @@ export function filterNeighborhoods(params: {
   selectedDriveBands?: DriveDistanceBandId[];
   selectedPoiGroups?: PoiFilterGroupId[];
   selectedPoiCategories?: PoiCategory[];
+  selectedSafetyTiers?: SafetyTier[];
+  selectedInterchanges?: InterchangeFilterId[];
   pois?: PoiItem[];
   roadSnapshot?: RoadRoutingSnapshot | null;
   office: OfficeLocation;
@@ -269,6 +313,8 @@ export function filterNeighborhoods(params: {
   const selectedTimeBands = params.selectedTimeBands ?? [];
   const selectedDriveBands = params.selectedDriveBands ?? [];
   const selectedPoiCategories = params.selectedPoiCategories ?? [];
+  const selectedSafetyTiers = params.selectedSafetyTiers ?? [];
+  const selectedInterchanges = params.selectedInterchanges ?? [];
   const activeGroups = (params.selectedPoiGroups ?? [])
     .map((id) => POI_FILTER_GROUPS.find((g) => g.id === id))
     .filter((g): g is NonNullable<typeof g> => Boolean(g));
@@ -321,6 +367,15 @@ export function filterNeighborhoods(params: {
         if (!hasAllGroups) return false;
         const hasAllCategories = selectedPoiCategories.every((cat) => presentCats.has(cat));
         if (!hasAllCategories) return false;
+      }
+      if (selectedSafetyTiers.length > 0 && !selectedSafetyTiers.includes(hood.safetyTier)) {
+        return false;
+      }
+      if (
+        selectedInterchanges.length > 0 &&
+        !selectedInterchanges.includes(getInterchangeFilterForCount(directCentralen.transfersCount))
+      ) {
+        return false;
       }
       if (!params.search.trim()) return true;
       return matchesSuburbSearch(
@@ -387,4 +442,72 @@ export function getNeighboringSuburbs(target: Neighborhood): NeighboringSuburb[]
   return DIRECTION_ORDER.map((dir) => byDirection.get(dir)).filter(
     (item): item is NeighboringSuburb => Boolean(item)
   );
+}
+
+export interface FilterFacets {
+  corridors: CorridorOption[];
+  interchanges: InterchangeFilterId[];
+  municipalities: string[];
+  timeBands: CentralenTimeBandId[];
+  driveBands: DriveDistanceBandId[];
+  safetyTiers: SafetyTier[];
+  counts: {
+    corridors: Record<string, number>;
+    interchanges: Record<string, number>;
+    municipalities: Record<string, number>;
+    timeBands: Record<string, number>;
+    driveBands: Record<string, number>;
+    safetyTiers: Record<string, number>;
+  };
+}
+
+export function computeFilterFacets(items: FilteredNeighborhoodItem[]): FilterFacets {
+  const counts = {
+    corridors: {} as Record<string, number>,
+    interchanges: {} as Record<string, number>,
+    municipalities: {} as Record<string, number>,
+    timeBands: {} as Record<string, number>,
+    driveBands: {} as Record<string, number>,
+    safetyTiers: {} as Record<string, number>,
+  };
+
+  for (const item of items) {
+    const c = item.hood.corridor;
+    counts.corridors[c] = (counts.corridors[c] ?? 0) + 1;
+
+    const ic = getInterchangeFilterForCount(item.directCentralen.transfersCount);
+    counts.interchanges[ic] = (counts.interchanges[ic] ?? 0) + 1;
+
+    const m = item.hood.municipality;
+    counts.municipalities[m] = (counts.municipalities[m] ?? 0) + 1;
+
+    const tb = getTimeBandForMinutes(item.directCentralen.totalMinutes);
+    counts.timeBands[tb] = (counts.timeBands[tb] ?? 0) + 1;
+
+    const db = getDriveBandForKm(item.driving.distanceKm);
+    counts.driveBands[db] = (counts.driveBands[db] ?? 0) + 1;
+
+    const st = item.hood.safetyTier;
+    counts.safetyTiers[st] = (counts.safetyTiers[st] ?? 0) + 1;
+  }
+
+  return {
+    corridors: CORRIDOR_OPTIONS.filter((c) => (counts.corridors[c] ?? 0) > 0),
+    interchanges: INTERCHANGE_OPTIONS.map((o) => o.id).filter(
+      (id) => (counts.interchanges[id] ?? 0) > 0
+    ),
+    municipalities: MUNICIPALITY_OPTIONS.map((m) => m.name).filter(
+      (name) => (counts.municipalities[name] ?? 0) > 0
+    ),
+    timeBands: CENTRALEN_TIME_BANDS.map((b) => b.id).filter(
+      (id) => (counts.timeBands[id] ?? 0) > 0
+    ),
+    driveBands: DRIVE_DISTANCE_BANDS.map((b) => b.id).filter(
+      (id) => (counts.driveBands[id] ?? 0) > 0
+    ),
+    safetyTiers: SAFETY_TIER_OPTIONS.map((o) => o.id).filter(
+      (id) => (counts.safetyTiers[id] ?? 0) > 0
+    ),
+    counts,
+  };
 }
