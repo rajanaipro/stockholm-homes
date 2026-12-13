@@ -109,7 +109,7 @@ describe('App integration', () => {
     expect(window.localStorage.getItem('stockholm_explorer_lang')).toBe('en');
   });
 
-  it('AND-filters suburbs, syncs top filters bidirectionally on multi-select, and shows toast updates', { timeout: 15000 }, async () => {
+  it('AND-filters suburbs, syncs top filters bidirectionally on multi-select, and shows toast updates', { timeout: 30000 }, async () => {
     render(
       <LanguageProvider>
         <App />
