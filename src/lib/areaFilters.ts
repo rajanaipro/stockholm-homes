@@ -178,9 +178,9 @@ export function getDriveBandForKm(km: number): DriveDistanceBandId {
 }
 
 export const SAFETY_TIER_OPTIONS: Array<{ id: SafetyTier; labelEn: string; labelSv: string }> = [
-  { id: 'high', labelEn: 'High safety', labelSv: 'Hög trygghet' },
-  { id: 'above-average', labelEn: 'Above-average', labelSv: 'Över medel' },
-  { id: 'mixed', labelEn: 'Mixed', labelSv: 'Blandad' },
+  { id: 'high', labelEn: 'Consistently Calm', labelSv: 'Jämn och hög trygghet' },
+  { id: 'above-average', labelEn: 'Active Urban & Transit', labelSv: 'Livligt stadsliv & trafiknav' },
+  { id: 'mixed', labelEn: 'Varies by Block & Time', labelSv: 'Varierar efter kvarter & tid' },
 ];
 
 export function getSafetyTierLabel(tier: SafetyTier, lang: Language = 'en'): string {

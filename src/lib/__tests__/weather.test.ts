@@ -6,6 +6,7 @@ import {
   describeWeatherCode,
   describeWeatherShort,
   fetchStockholmWeather,
+  getSeasonalCommuteTip,
   getWeatherSeasonPalette,
 } from '../weather';
 import type { LiveStockholmWeather } from '../../types';
@@ -201,5 +202,70 @@ describe('Stockholm live weather helper', () => {
     expect(describeWeatherShort(63, 12, 'en')).toBe('Rain');
     expect(describeWeatherShort(2, 34, 'en')).toBe('Windy');
     expect(describeWeatherShort(0, 8, 'sv')).toBe('Klart');
+  });
+
+  it('returns winter tip in winter/null weather and 4-season dynamic tips in autumn, spring, and summer', () => {
+    const winterTip = 'Underground metro platforms stay warm; steep side streets near Slussen can get icy.';
+    expect(
+      getSeasonalCommuteTip({
+        winterTip,
+        stationShelter: 'Underground',
+        stationName: 'Slussen',
+        liveWeather: null,
+        lang: 'en',
+      })
+    ).toBe(winterTip);
+
+    const baseWeather: LiveStockholmWeather = {
+      temperatureC: 1,
+      feelsLikeC: -2,
+      windKmh: 12,
+      precipitationMm: 0,
+      weatherCode: 3,
+      conditionLabel: 'Overcast',
+      advisory: '',
+      extraWalkMinutes: 0,
+      severity: 'mild',
+    };
+
+    expect(
+      getSeasonalCommuteTip({
+        winterTip,
+        stationShelter: 'Underground',
+        stationName: 'Slussen',
+        liveWeather: baseWeather,
+        lang: 'en',
+      })
+    ).toBe(winterTip);
+
+    const rainyAutumn = getSeasonalCommuteTip({
+      winterTip,
+      stationShelter: 'Underground',
+      stationName: 'Slussen',
+      liveWeather: { ...baseWeather, temperatureC: 7, precipitationMm: 2.1, weatherCode: 63 },
+      lang: 'en',
+    });
+    expect(rainyAutumn).toContain('autumn rain');
+    expect(rainyAutumn).toContain('Slussen');
+
+    const mildSpring = getSeasonalCommuteTip({
+      winterTip,
+      stationShelter: 'Outdoor',
+      stationName: 'Alvik',
+      liveWeather: { ...baseWeather, temperatureC: 15, precipitationMm: 0, weatherCode: 1 },
+      lang: 'en',
+    });
+    expect(mildSpring).toContain('spring');
+    expect(mildSpring).toContain('Alvik');
+
+    const warmSummerSv = getSeasonalCommuteTip({
+      winterTip,
+      stationShelter: 'Underground',
+      stationName: 'Odenplan',
+      liveWeather: { ...baseWeather, temperatureC: 23, precipitationMm: 0, weatherCode: 0 },
+      lang: 'sv',
+    });
+    expect(warmSummerSv).toContain('sommar');
+    expect(warmSummerSv).toContain('Odenplan');
   });
 });

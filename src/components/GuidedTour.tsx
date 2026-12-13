@@ -10,54 +10,58 @@ export interface TourStep {
   titleKey: TranslationKey;
   bodyKey: TranslationKey;
   target: string;
-  tab?: 'layers' | 'areas' | 'shortlist';
+  tab?: 'areas' | 'shortlist';
+  openMapPopover?: 'layers' | 'config' | 'legend' | null;
   openAssistant?: boolean;
 }
 
 export const TOUR_STEPS: TourStep[] = [
   {
-    title: 'Top Multi-Select Filter Bar',
-    body: 'Search suburbs or stations, pick multiple Transit Corridors (including Greater Stockholm), filter by To T-Centralen time up to 60 min, and require specific POIs or Amenities by category. Rent sets the range for rental site links only.',
+    title: 'Filter Suburbs',
+    body: 'Search or combine filters across all 91 Stockholm suburbs by transit, interchanges, travel time, municipality, driving distance, amenities, and perceived safety. Your selections stay in sync automatically.',
     titleKey: 'tour.step2.title',
     bodyKey: 'tour.step2.body',
     target: 'filter-bar',
     tab: 'areas',
   },
   {
-    title: 'Live Stockholm Weather Pill',
-    body: 'Click this pill to expand Open-Meteo stats: temperature, wind gusts, sunrise–sunset daylight hours, snow depth, visibility, and a 12-hour outlook that feeds winter walk advisories.',
+    title: 'Live Stockholm Weather',
+    body: 'Click the weather readout at the top for live temperature, daily highs and lows, wind gusts, daylight hours, snow depth, and weather delays for transit and driving.',
     titleKey: 'tour.step1.title',
     bodyKey: 'tour.step1.body',
     target: 'weather-pill',
-    tab: 'layers',
+    tab: 'areas',
+    openMapPopover: null,
   },
   {
-    title: 'Commute Target (Up to 60 Min)',
-    body: 'Slide from 15 to 60 minutes anchored at T-Centralen, or click Move to pick any Stockholm workplace on the map. Station catch zones and suburb commute badges update live.',
+    title: 'Workplace & Property Settings',
+    body: 'Open Config on the map to move your workplace pin, adjust the 15–60 min commute range, or set your target rent for rental site links.',
     titleKey: 'tour.step3.title',
     bodyKey: 'tour.step3.body',
     target: 'commute-controls',
-    tab: 'layers',
+    tab: 'areas',
+    openMapPopover: 'config',
   },
   {
-    title: 'Interactive Map & 22 POI Layers',
-    body: 'Toggle Red, Green & Blue metro stations, Suburb Zones, and 22 Daily Essentials & Lifestyle layers — including ICA, Hemköp, Coop, Gyms, Parks, Airports, and Ferries.',
+    title: 'Map Layers & Legend',
+    body: 'Open Layers on the map to show commute zones, suburb boundaries, and 26 everyday places. Open Legend anytime for transit symbols (T/J/L/B/F) and Perceived Safety Indicators.',
     titleKey: 'tour.step5.title',
     bodyKey: 'tour.step5.body',
     target: 'poi-layers',
-    tab: 'layers',
+    tab: 'areas',
+    openMapPopover: 'layers',
   },
   {
-    title: '72 Suburbs, Compass & Social Links',
-    body: 'Browse 72 Stockholm & Greater Stockholm suburbs with winter commute tips, clickable Adjacent Suburbs Compass, Qasa & Samtrygg rental links, and Instagram & YouTube area links.',
+    title: 'Suburbs & Neighbor Compass',
+    body: 'Browse all 91 suburbs with transit and car travel times, Perceived Safety Indicators, live Brå and Polisen context, nearby suburbs, and rental links.',
     titleKey: 'tour.step4.title',
     bodyKey: 'tour.step4.body',
     target: 'areas-panel',
     tab: 'areas',
   },
   {
-    title: 'Ask AI & 60-Day Local Cache',
-    body: 'Ask about any suburb, district, station exit, or POI hours — Instant Lookup syncs the map and Area card via clickable Map & Card badges, compares up to 10 suburbs, and includes an expandable Local AI & 60-day cache (OSM, Wikipedia & SL).',
+    title: 'Ask AI & 60-Day Offline Cache',
+    body: 'Ask about suburbs, station exits, nearby places, or the safety legend. Instant answers sync the map and filters, compare up to 10 areas, and can use built-in Chrome AI (Gemini Nano) or local on-device AI.',
     titleKey: 'tour.step7.title',
     bodyKey: 'tour.step7.body',
     target: 'assistant-panel',
@@ -159,7 +163,8 @@ export interface GuidedTourProps {
   onNext: () => void;
   onBack: () => void;
   onClose: () => void;
-  onSelectTab: (tab: 'layers' | 'areas' | 'shortlist') => void;
+  onSelectTab: (tab: 'areas' | 'shortlist') => void;
+  onSetMapPopover?: (popover: 'layers' | 'config' | 'legend' | null) => void;
   onSetAssistantOpen?: (open: boolean) => void;
 }
 
@@ -170,6 +175,7 @@ export function GuidedTour({
   onBack,
   onClose,
   onSelectTab,
+  onSetMapPopover,
   onSetAssistantOpen,
 }: GuidedTourProps) {
   const { t } = useLanguage();
@@ -199,6 +205,7 @@ export function GuidedTour({
     if (step.tab) {
       onSelectTab(step.tab);
     }
+    onSetMapPopover?.(step.openMapPopover ?? null);
     onSetAssistantOpen?.(Boolean(step.openAssistant));
 
     const el = document.querySelector(`[data-tour="${step.target}"]`);
@@ -219,7 +226,7 @@ export function GuidedTour({
       window.removeEventListener('scroll', measureTarget, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, stepIndex, step.target, step.tab, step.openAssistant, measureTarget]);
+  }, [isOpen, stepIndex, step.target, step.tab, step.openMapPopover, step.openAssistant, measureTarget]);
 
   useEffect(() => {
     if (!isOpen) return;

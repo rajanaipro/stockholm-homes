@@ -36,6 +36,10 @@ export const ALL_POI_CATEGORIES: PoiCategory[] = [
   'library',
   'mall',
   'museum_historic',
+  'hotel',
+  'police_station',
+  'fire_station',
+  'hospital',
 ];
 
 export const CACHE_TTL_DAYS = 60;
@@ -61,12 +65,14 @@ export interface DataCacheMeta {
 }
 
 const memoryFallback = new Map<string, unknown>();
+let dbPromise: Promise<IDBDatabase | null> | null = null;
 
 function openCacheDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') {
     return Promise.resolve(null);
   }
-  return new Promise((resolve) => {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve) => {
     try {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => {
@@ -75,10 +81,62 @@ function openCacheDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(STORE_NAME);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          dbPromise = null;
+        };
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        dbPromise = null;
+        resolve(null);
+      };
     } catch {
+      dbPromise = null;
       resolve(null);
+    }
+  });
+  return dbPromise;
+}
+
+async function kvGetMany(keys: string[]): Promise<Record<string, unknown>> {
+  const result: Record<string, unknown> = {};
+  if (keys.length === 0) return result;
+  const db = await openCacheDb();
+  if (!db) {
+    for (const key of keys) {
+      result[key] = memoryFallback.get(key) ?? null;
+    }
+    return result;
+  }
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      let pending = keys.length;
+      for (const key of keys) {
+        const req = store.get(key);
+        req.onsuccess = () => {
+          result[key] = req.result ?? null;
+          pending -= 1;
+          if (pending === 0) resolve(result);
+        };
+        req.onerror = () => {
+          result[key] = null;
+          pending -= 1;
+          if (pending === 0) resolve(result);
+        };
+      }
+    } catch {
+      for (const key of keys) {
+        result[key] = memoryFallback.get(key) ?? null;
+      }
+      resolve(result);
     }
   });
 }
@@ -180,23 +238,63 @@ export async function saveCachedSourcePois(
 }
 
 export async function loadAllCachedPois(lang: Language = 'en'): Promise<PoiItem[]> {
-  const [catLists, wikiEnList, wikiSvList, slList] = await Promise.all([
-    Promise.all(ALL_POI_CATEGORIES.map((c) => loadCachedCategoryPois(c))),
-    loadCachedSourcePois('wikipedia'),
-    lang === 'sv' ? loadCachedSourcePois('wikipedia_sv') : Promise.resolve(null),
-    loadCachedSourcePois('sl'),
-  ]);
-  const wikiList =
-    lang === 'sv' && wikiSvList && wikiSvList.length > 0 ? wikiSvList : wikiEnList;
+  const keys = [
+    ...ALL_POI_CATEGORIES.map((c) => `pois:${c}`),
+    'source:wikipedia',
+    ...(lang === 'sv' ? ['source:wikipedia_sv'] : []),
+    'source:sl',
+  ];
+  const records = await kvGetMany(keys);
+  const extractFreshItems = (raw: unknown): PoiItem[] | null => {
+    const rec = raw as { items?: PoiItem[]; cachedAt?: string } | null;
+    if (!Array.isArray(rec?.items)) return null;
+    if (!isCacheFresh(rec.cachedAt)) return null;
+    return rec.items;
+  };
+  const wikiSvList = lang === 'sv' ? extractFreshItems(records['source:wikipedia_sv']) : null;
+  const wikiEnList = extractFreshItems(records['source:wikipedia']);
+  const wikiList = wikiSvList && wikiSvList.length > 0 ? wikiSvList : wikiEnList;
+  const slList = extractFreshItems(records['source:sl']);
+
   const byId = new Map<string, PoiItem>();
-  for (const list of [...catLists, wikiList, slList]) {
+  for (const c of ALL_POI_CATEGORIES) {
+    const list = extractFreshItems(records[`pois:${c}`]);
     if (list && list.length > 0) {
-      for (const item of list) {
-        byId.set(item.id, item);
-      }
+      for (const item of list) byId.set(item.id, item);
+    }
+  }
+  for (const list of [wikiList, slList]) {
+    if (list && list.length > 0) {
+      for (const item of list) byId.set(item.id, item);
     }
   }
   return Array.from(byId.values());
+}
+
+export interface StartupCacheBundle {
+  meta: DataCacheMeta | null;
+  safety: SafetyRefreshSnapshot | null;
+  roads: RoadRoutingSnapshot | null;
+  legend: LegendKnowledgeSnapshot | null;
+}
+
+export async function loadStartupCacheBundle(): Promise<StartupCacheBundle> {
+  const records = await kvGetMany(['meta', 'safety', 'roads', 'legend']);
+  const meta = (records.meta as DataCacheMeta | null) ?? null;
+
+  const safetyRec = records.safety as { data?: SafetyRefreshSnapshot; cachedAt?: string } | null;
+  const safety =
+    safetyRec?.data && isCacheFresh(safetyRec.cachedAt) ? safetyRec.data : null;
+
+  const roadsRec = records.roads as { data?: RoadRoutingSnapshot; cachedAt?: string } | null;
+  const roads =
+    roadsRec?.data && isCacheFresh(roadsRec.cachedAt) ? roadsRec.data : null;
+
+  const legendRec = records.legend as { data?: LegendKnowledgeSnapshot; cachedAt?: string } | null;
+  const legend =
+    legendRec?.data && isCacheFresh(legendRec.cachedAt) ? legendRec.data : null;
+
+  return { meta, safety, roads, legend };
 }
 
 export async function loadCacheMeta(): Promise<DataCacheMeta | null> {

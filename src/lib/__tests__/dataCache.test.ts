@@ -11,6 +11,7 @@ import {
   loadCachedSourcePois,
   loadCachedWeather,
   loadCacheMeta,
+  loadStartupCacheBundle,
   saveCachedCategoryPois,
   saveCachedSourcePois,
   saveCachedWeather,
@@ -172,8 +173,8 @@ describe('dataCache & cacheAllStockholmData', () => {
       { politeDelayMs: 0 }
     );
 
-    expect(meta.categoriesCached).toBe(22);
-    expect(meta.totalCategories).toBe(22);
+    expect(meta.categoriesCached).toBe(26);
+    expect(meta.totalCategories).toBe(26);
     expect(meta.suburbsCount).toBe(NEIGHBORHOODS.length);
     expect(meta.ttlDays).toBe(60);
     expect(meta.sourcesCached).toEqual([
@@ -185,8 +186,8 @@ describe('dataCache & cacheAllStockholmData', () => {
       'Legend (Transit & Safety)',
     ]);
     expect(meta.stationsCount).toBeGreaterThanOrEqual(125);
-    expect(progressCalls[progressCalls.length - 1]).toBe(27);
-    expect((await loadCacheMeta())?.categoriesCached).toBe(22);
+    expect(progressCalls[progressCalls.length - 1]).toBe(31);
+    expect((await loadCacheMeta())?.categoriesCached).toBe(26);
 
     const safety = await loadCachedSafetyData();
     expect(safety).not.toBeNull();
@@ -204,5 +205,11 @@ describe('dataCache & cacheAllStockholmData', () => {
     const totalSuburbsInTiers =
       legend?.safetyTiers.reduce((sum, t) => sum + t.suburbIds.length, 0) ?? 0;
     expect(totalSuburbsInTiers).toBe(NEIGHBORHOODS.length);
+
+    const startupBundle = await loadStartupCacheBundle();
+    expect(startupBundle.meta?.categoriesCached).toBe(26);
+    expect(startupBundle.safety?.sourcesUsed).toEqual(['Polisen', 'Kolada/Brå']);
+    expect(startupBundle.roads?.bySuburbId[NEIGHBORHOODS[0].id]?.distanceKm).toBe(1.5);
+    expect(startupBundle.legend?.transitSymbols).toHaveLength(5);
   });
 });

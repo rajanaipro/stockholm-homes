@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CENTRALEN_DESTINATION } from '../../data/metro';
 import { FALLBACK_POIS } from '../../data/fallbackPois';
+import { SAMPLE_HOMES } from '../../data/sampleHomes';
 import { SV_CONTENT_PACK } from '../../data/sv';
 import { retrieveAssistantResponse, type RetrieverContext } from '../assistantRetriever';
 
@@ -205,7 +206,7 @@ describe('assistantRetriever', () => {
       baseCtx
     );
     expect(safetyRes.instantAnswer).toContain('Trygghetsmätningen');
-    expect(safetyRes.instantAnswer).toContain('Above-average');
+    expect(safetyRes.instantAnswer).toContain('Active Urban & Transit');
     expect(safetyRes.actions.focusNeighborhoodIds?.length).toBeGreaterThan(0);
     expect(
       safetyRes.facts.some((f) => f.title.includes('Safety Scores & Cross-Referenced Suburbs'))
@@ -219,5 +220,47 @@ describe('assistantRetriever', () => {
     expect(transitRes.instantAnswer).toContain('Järnväg');
     expect(transitRes.instantAnswer).toContain('Lokalbanor');
     expect(transitRes.facts.some((f) => f.title.includes('Transit Legend Symbols'))).toBe(true);
+  });
+
+  it('answers shortlist questions, filters by parking/balcony, cross-references cached POIs, and supports Swedish + notes', () => {
+    const shortlistCtx: RetrieverContext = {
+      ...baseCtx,
+      homes: SAMPLE_HOMES,
+    };
+
+    const compareRes = retrieveAssistantResponse('Compare my shortlisted homes', shortlistCtx);
+    expect(compareRes.actions.focusHomeIds).toHaveLength(3);
+    expect(compareRes.llmContext).toContain('Södermalm 2:a (Samtrygg)');
+    expect(compareRes.llmContext).toContain('Årstadal Duplex (Qasa)');
+    expect(compareRes.llmContext).toContain('Vasastan 2-Room (Residensportalen)');
+
+    const parkingRes = retrieveAssistantResponse(
+      'Which of my saved homes have parking and a balcony?',
+      shortlistCtx
+    );
+    expect(parkingRes.actions.focusHomeIds).toEqual(
+      expect.arrayContaining(['sample-samtrygg', 'sample-qasa'])
+    );
+    expect(parkingRes.actions.focusHomeIds).not.toContain('sample-residensportalen');
+
+    const gymRes = retrieveAssistantResponse(
+      'Which saved home is closest to a gym?',
+      shortlistCtx
+    );
+    expect(gymRes.actions.enablePoiCategories).toContain('gym');
+    expect(gymRes.facts.some((f) => f.title.includes('Nearest Cached Amenities'))).toBe(true);
+
+    const notesRes = retrieveAssistantResponse(
+      'What are my notes on Årstadal Duplex?',
+      shortlistCtx
+    );
+    expect(notesRes.instantAnswer).toContain('Two sunny terraces');
+
+    const svCheapest = retrieveAssistantResponse(
+      'Vilken av mina sparade bostäder är billigast?',
+      { ...shortlistCtx, lang: 'sv', svContent: SV_CONTENT_PACK }
+    );
+    expect(svCheapest.instantAnswer).toContain('18');
+    expect(svCheapest.instantAnswer).toContain('Södermalm 2:a (Samtrygg)');
   });
 });

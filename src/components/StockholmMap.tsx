@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import L from 'leaflet';
 import {
   Circle,
+  CircleMarker,
   MapContainer,
   Marker,
   Polygon,
@@ -23,6 +24,7 @@ import {
 import { getStationDetail } from '../data/stationDetails';
 import {
   buildQasaAreaUrl,
+  buildResidensportalenAreaUrl,
   buildSamtryggAreaUrl,
   NEIGHBORHOODS,
 } from '../data/neighborhoods';
@@ -44,9 +46,9 @@ import {
   getTypicalHoursForPoi,
   POI_CATEGORY_META,
 } from '../lib/overpass';
-import type { LineFilter } from '../lib/areaFilters';
+import { getSafetyTierLabel, type LineFilter } from '../lib/areaFilters';
 import { getMetroStationIcon, getPoiMarkerIcon } from '../lib/poiIcons';
-import { sanitizeHttpUrl } from '../lib/shortlist';
+import { getHomeDisplayName, resolveTransitLinkOrigin, sanitizeHttpUrl } from '../lib/shortlist';
 import type {
   LatLng,
   Neighborhood,
@@ -68,9 +70,38 @@ function createDivBadgeIcon(bg: string, label: string, ring = '#ffffff') {
   });
 }
 
+const SPOTLIGHT_COLORS = ['#D9822B', '#2563EB', '#7C3AED', '#DB2777', '#059669'];
+const UNAVAILABLE_COLOR = '#64748B';
+
+function escapeMarkerHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function createSelectedHomeSpotlightIcon(label: string, color: string, isUnavailable: boolean) {
+  const safeLabel = escapeMarkerHtml(label);
+  const bg = isUnavailable ? UNAVAILABLE_COLOR : color;
+  const pulseHtml = isUnavailable
+    ? ''
+    : `<span class="home-spotlight-pulse" style="border:2.5px solid ${bg};background:${bg}26;"></span>`;
+
+  return L.divIcon({
+    className: 'custom-map-badge',
+    html: `<div style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">
+      ${pulseHtml}
+      <div style="position:absolute;bottom:40px;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis;background:${bg};color:#fff;font-weight:700;font-size:11px;line-height:1.2;padding:3px 8px;border-radius:9999px;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.28);pointer-events:none;">${safeLabel}</div>
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9999px;background:${bg};color:#fff;font-weight:800;font-size:15px;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.35);">${isUnavailable ? '×' : '★'}</div>
+    </div>`,
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+  });
+}
+
 const officeIcon = createDivBadgeIcon('#1E5B88', 'C', '#ffffff');
-const homeIcon = createDivBadgeIcon('#0F766E', 'H', '#ffffff');
-const selectedHomeIcon = createDivBadgeIcon('#D9822B', '★', '#ffffff');
 
 function MapClickHandler({
   pickMode,
@@ -111,6 +142,45 @@ function MapBoundsFit({ selectedHoods }: { selectedHoods: Neighborhood[] }) {
   return null;
 }
 
+function MapSelectedHomesFit({
+  homes,
+  selectedHomeIds,
+  office,
+  maxCommuteMinutes,
+}: {
+  homes: SavedHome[];
+  selectedHomeIds: string[];
+  office: OfficeLocation;
+  maxCommuteMinutes: number;
+}) {
+  const map = useMap();
+  const selectionKey = selectedHomeIds.join('|');
+  useEffect(() => {
+    if (selectedHomeIds.length === 0) return;
+    const selected = homes.filter(
+      (h) => selectedHomeIds.includes(h.id) && Number.isFinite(h.lat) && Number.isFinite(h.lng)
+    );
+    if (selected.length === 0) return;
+
+    const points: [number, number][] = selected.map((h) => [h.lat, h.lng]);
+    if (selected.length <= 3) {
+      for (const h of selected) {
+        const commute = computeCommute(h, office, maxCommuteMinutes);
+        if (!commute.isDirectWalk && commute.originStation) {
+          points.push([commute.originStation.lat, commute.originStation.lng]);
+        }
+      }
+    }
+    const bounds = L.latLngBounds(points);
+    map.fitBounds(bounds, {
+      padding: [64, 64],
+      maxZoom: selected.length === 1 ? 15 : 14,
+      animate: true,
+    });
+  }, [map, selectionKey, homes, office, maxCommuteMinutes, selectedHomeIds]);
+  return null;
+}
+
 function MapResizeSync() {
   const map = useMap();
   useEffect(() => {
@@ -136,7 +206,7 @@ export interface StockholmMapProps {
   showNeighborhoods: boolean;
   showCatchZones: boolean;
   homes: SavedHome[];
-  selectedHomeId: string | null;
+  selectedHomeIds: string[];
   selectedNeighborhoodIds: string[];
   filteredNeighborhoodIds?: string[];
   hasActiveSuburbFilter?: boolean;
@@ -144,7 +214,7 @@ export interface StockholmMapProps {
   flyToTarget: LatLng | null;
   pickMode: 'none' | 'home' | 'office';
   onMapPick: (coords: LatLng) => void;
-  onSelectHome: (id: string) => void;
+  onSelectHome?: (id: string) => void;
   onToggleNeighborhood: (hood: Neighborhood) => void;
   onClearSelectedNeighborhoods: () => void;
   onResetSuburbFilters?: () => void;
@@ -167,7 +237,7 @@ export function StockholmMap({
   showNeighborhoods,
   showCatchZones,
   homes,
-  selectedHomeId,
+  selectedHomeIds,
   selectedNeighborhoodIds,
   filteredNeighborhoodIds,
   hasActiveSuburbFilter = false,
@@ -175,7 +245,6 @@ export function StockholmMap({
   flyToTarget,
   pickMode,
   onMapPick,
-  onSelectHome,
   onToggleNeighborhood,
   onClearSelectedNeighborhoods,
   onResetSuburbFilters,
@@ -389,6 +458,12 @@ export function StockholmMap({
         <MapClickHandler pickMode={pickMode} onMapPick={onMapPick} />
         <MapFlyTo target={flyToTarget} />
         <MapBoundsFit selectedHoods={activeFocusNeighborhoods} />
+        <MapSelectedHomesFit
+          homes={homes}
+          selectedHomeIds={selectedHomeIds}
+          office={office}
+          maxCommuteMinutes={maxCommuteMinutes}
+        />
         <MapResizeSync />
 
         {/* Suburb Zone Contours (scoped to selected or filtered areas when active) */}
@@ -415,13 +490,13 @@ export function StockholmMap({
               >
                 <Tooltip sticky>
                   <div className="text-xs font-semibold">{hood.name}</div>
-                  <div className="text-[11px]">{hood.safetyLabel}</div>
+                  <div className="text-[11px]">{getSafetyTierLabel(hood.safetyTier, lang)}</div>
                 </Tooltip>
                 <Popup>
                   <div className="space-y-1.5 min-w-[230px] text-xs">
                     <div className="font-bold text-sm">{hood.name}</div>
                     <div className="font-semibold" style={{ color }}>
-                      {hood.safetyLabel}
+                      {getSafetyTierLabel(hood.safetyTier, lang)}
                     </div>
                     <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
                       {hood.safetyNote}
@@ -474,6 +549,15 @@ export function StockholmMap({
                           style={{ color: 'var(--accent)' }}
                         >
                           Samtrygg
+                        </a>
+                        <a
+                          href={buildResidensportalenAreaUrl(hood.searchAreaQuery)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline font-semibold"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          Residensportalen
                         </a>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -720,6 +804,15 @@ export function StockholmMap({
                     >
                       Samtrygg: {station.name}
                     </a>
+                    <a
+                      href={buildResidensportalenAreaUrl(station.name)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline font-medium"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      Residensportalen
+                    </a>
                   </div>
                 </div>
               </Popup>
@@ -827,76 +920,151 @@ export function StockholmMap({
           </Popup>
         </Marker>
 
-        {/* Saved Home Pins */}
+        {/* Saved Home Pins & Selected Spotlight Overlays (only checked homes appear on map) */}
         {homes.map((home) => {
+          if (!Number.isFinite(home.lat) || !Number.isFinite(home.lng)) return null;
+          const selectedIndex = selectedHomeIds.indexOf(home.id);
+          if (selectedIndex < 0) return null;
+
           const commute = computeCommute(home, office, maxCommuteMinutes);
-          const isSelected = home.id === selectedHomeId;
+          const isUnavailable = home.status === 'Not available';
+          const spotlightColor = isUnavailable
+            ? UNAVAILABLE_COLOR
+            : SPOTLIGHT_COLORS[selectedIndex % SPOTLIGHT_COLORS.length];
+          const displayName = getHomeDisplayName(home);
+          const markerIcon = createSelectedHomeSpotlightIcon(
+            displayName,
+            spotlightColor,
+            isUnavailable
+          );
+          const transitOrigin = resolveTransitLinkOrigin(home, commute.originStation);
+
           return (
-            <Marker
-              key={home.id}
-              position={[home.lat, home.lng]}
-              icon={isSelected ? selectedHomeIcon : homeIcon}
-              eventHandlers={{ click: () => onSelectHome(home.id) }}
-            >
-              <Popup>
-                <div className="space-y-1.5 min-w-[200px] text-xs">
-                  <div className="font-semibold text-sm">{home.title}</div>
-                  <div style={{ color: 'var(--text-muted)' }}>{home.address}</div>
-                  <div className="flex items-center gap-2 font-semibold tabular-nums">
-                    <span>{t('shortlist.totalMin', { min: commute.totalMinutes })}</span>
-                    {home.rentSek && <span>• {home.rentSek.toLocaleString()} {t('filters.rentCurrency')}</span>}
+            <div key={home.id}>
+              <Circle
+                center={[home.lat, home.lng]}
+                radius={500}
+                interactive={false}
+                pathOptions={{
+                  color: spotlightColor,
+                  weight: 1.5,
+                  dashArray: '4 4',
+                  fillColor: spotlightColor,
+                  fillOpacity: 0.08,
+                }}
+              />
+              {!commute.isDirectWalk && commute.originStation && (
+                <>
+                  <Polyline
+                    positions={[
+                      [home.lat, home.lng],
+                      [commute.originStation.lat, commute.originStation.lng],
+                    ]}
+                    pathOptions={{
+                      color: spotlightColor,
+                      weight: 3,
+                      dashArray: '6 6',
+                      opacity: 0.9,
+                    }}
+                  >
+                    <Tooltip sticky>
+                      {t('map.walkToStation', {
+                        min: commute.walkToStationMinutes,
+                        station: commute.originStation.name,
+                      })}
+                    </Tooltip>
+                  </Polyline>
+                  <CircleMarker
+                    center={[commute.originStation.lat, commute.originStation.lng]}
+                    radius={9}
+                    interactive={false}
+                    pathOptions={{
+                      color: spotlightColor,
+                      weight: 2.5,
+                      fillColor: spotlightColor,
+                      fillOpacity: 0.2,
+                    }}
+                  />
+                </>
+              )}
+
+              <Marker
+                position={[home.lat, home.lng]}
+                icon={markerIcon}
+                zIndexOffset={1000 + selectedIndex}
+              >
+                <Popup>
+                  <div className="space-y-1.5 min-w-[200px] text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <div className="font-semibold text-sm">{displayName}</div>
+                      {isUnavailable && (
+                        <span
+                          className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
+                          style={{ backgroundColor: 'rgba(100, 116, 139, 0.16)', color: '#64748B' }}
+                        >
+                          {t('shortlist.status.Not available')}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ color: 'var(--text-muted)' }}>{home.address}</div>
+                    <div className="flex items-center gap-2 font-semibold tabular-nums">
+                      <span>{t('shortlist.totalMin', { min: commute.totalMinutes })}</span>
+                      {home.rentSek && <span>• {home.rentSek.toLocaleString()} {t('filters.rentCurrency')}</span>}
+                    </div>
+                    <div className="text-[11px] space-y-0.5" style={{ color: 'var(--text-secondary)' }}>
+                      {commute.isDirectWalk ? (
+                        <div>{t('shortlist.directWalk', { hub: office.name })} {commute.totalMinutes} min</div>
+                      ) : (
+                        <>
+                          <div>
+                            {t('compare.walkHomeToStation', {
+                              station: commute.originStation?.name ?? '',
+                              min: commute.walkToStationMinutes,
+                            })}
+                          </div>
+                          <div>
+                            {t('compare.trainToStation', {
+                              station: commute.destStation?.name ?? '',
+                              min: commute.trainMinutes,
+                            })}
+                          </div>
+                          <div>
+                            {t('compare.walkStationToOffice', {
+                              station: commute.destStation?.name ?? '',
+                              min: commute.walkFromStationMinutes,
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    <div className="flex gap-3 pt-1">
+                      {sanitizeHttpUrl(home.url) && (
+                        <a
+                          href={sanitizeHttpUrl(home.url)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline font-medium"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          {t('map.openSite', { site: home.sourceSite })}
+                        </a>
+                      )}
+                      {transitOrigin && (
+                        <a
+                          href={buildGoogleMapsTransitUrl(transitOrigin, office, lang)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline font-medium"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          {t('shortlist.verifyRoute')}
+                        </a>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-[11px] space-y-0.5" style={{ color: 'var(--text-secondary)' }}>
-                    {commute.isDirectWalk ? (
-                      <div>{t('shortlist.directWalk', { hub: office.name })} {commute.totalMinutes} min</div>
-                    ) : (
-                      <>
-                        <div>
-                          {t('compare.walkHomeToStation', {
-                            station: commute.originStation?.name ?? '',
-                            min: commute.walkToStationMinutes,
-                          })}
-                        </div>
-                        <div>
-                          {t('compare.trainToStation', {
-                            station: commute.destStation?.name ?? '',
-                            min: commute.trainMinutes,
-                          })}
-                        </div>
-                        <div>
-                          {t('compare.walkStationToOffice', {
-                            station: commute.destStation?.name ?? '',
-                            min: commute.walkFromStationMinutes,
-                          })}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <div className="flex gap-3 pt-1">
-                    {sanitizeHttpUrl(home.url) && (
-                      <a
-                        href={sanitizeHttpUrl(home.url)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline font-medium"
-                        style={{ color: 'var(--accent)' }}
-                      >
-                        {t('map.openSite', { site: home.sourceSite })}
-                      </a>
-                    )}
-                    <a
-                      href={buildGoogleMapsTransitUrl(home, office)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline font-medium"
-                      style={{ color: 'var(--accent)' }}
-                    >
-                      {t('shortlist.verifyRoute')}
-                    </a>
-                  </div>
-                </div>
-              </Popup>
-            </Marker>
+                </Popup>
+              </Marker>
+            </div>
           );
         })}
       </MapContainer>

@@ -422,4 +422,42 @@ export const FALLBACK_POIS: PoiItem[] = [
   { id: 'fb-gamlastan-food-2', name: 'Chokladkoppen Stortorget', category: 'pub_restaurant', lat: 59.3251, lng: 18.0709, address: 'Stortorget 18, Gamla Stan', source: 'fallback' },
   { id: 'fb-gamlastan-pharm-1', name: 'Apoteket Korpen Gamla Stan', category: 'pharmacy', lat: 59.3244, lng: 18.0700, address: 'Västerlånggatan 65, Gamla Stan', source: 'fallback' },
   { id: 'fb-gamlastan-park-1', name: 'Evert Taubes Terrass', category: 'park', lat: 59.3245, lng: 18.0629, address: 'Riddarholmen, Gamla Stan', source: 'fallback' },
+
+  // Hotels & Stays
+  { id: 'fb-hotel-1', name: 'Grand Hôtel Stockholm', category: 'hotel', lat: 59.3298, lng: 18.0755, address: 'Södra Blasieholmshamnen 8, Norrmalm', website: 'https://www.grandhotel.se', source: 'fallback' },
+  { id: 'fb-hotel-2', name: 'At Six', category: 'hotel', lat: 59.3316, lng: 18.0672, address: 'Brunkebergstorg 6, Norrmalm', website: 'https://www.hotelatsix.com', source: 'fallback' },
+  { id: 'fb-hotel-3', name: 'Radisson Blu Waterfront Hotel', category: 'hotel', lat: 59.3302, lng: 18.0558, address: 'Nils Ericsons Plan 4, Norrmalm', website: 'https://www.radissonhotels.com', source: 'fallback' },
+  { id: 'fb-hotel-4', name: 'Victory Hotel', category: 'hotel', lat: 59.3240, lng: 18.0688, address: 'Lilla Nygatan 5, Gamla Stan', website: 'https://www.collectorshotels.se', source: 'fallback' },
+  { id: 'fb-hotel-5', name: 'Scandic Malmen', category: 'hotel', lat: 59.3145, lng: 18.0725, address: 'Götgatan 49, Södermalm', website: 'https://www.scandichotels.com', source: 'fallback' },
+  { id: 'fb-hotel-6', name: 'Clarion Hotel Stockholm', category: 'hotel', lat: 59.3085, lng: 18.0764, address: 'Ringvägen 98, Södermalm', website: 'https://www.strawberryhotels.com', source: 'fallback' },
+  { id: 'fb-hotel-7', name: 'Elite Palace Hotel', category: 'hotel', lat: 59.3455, lng: 18.0369, address: 'Sankt Eriksgatan 115, Vasastan', website: 'https://www.elite.se', source: 'fallback' },
+  { id: 'fb-hotel-8', name: 'Courtyard by Marriott Stockholm Kungsholmen', category: 'hotel', lat: 59.3292, lng: 18.0235, address: 'Rålambshovsleden 50, Kungsholmen', website: 'https://www.marriott.com', source: 'fallback' },
+  { id: 'fb-hotel-9', name: 'Ett Hem', category: 'hotel', lat: 59.3444, lng: 18.0691, address: 'Sköldungagatan 2, Östermalm', website: 'https://www.etthem.se', source: 'fallback' },
+  { id: 'fb-hotel-10', name: 'Scandic Alvik', category: 'hotel', lat: 59.3338, lng: 17.9818, address: 'Gustavslundsvägen 153, Alvik', website: 'https://www.scandichotels.com', source: 'fallback' },
+  { id: 'fb-hotel-11', name: 'Quality Hotel Strawberry Arena', category: 'hotel', lat: 59.3720, lng: 18.0014, address: 'Råsta Strandväg 1, Solna', website: 'https://www.strawberryhotels.com', source: 'fallback' },
+  { id: 'fb-hotel-12', name: 'Hotel J Nacka Strand', category: 'hotel', lat: 59.3176, lng: 18.1653, address: 'Ellensviksvägen 1, Nacka', website: 'https://www.hotelj.com', source: 'fallback' },
+
+  // Hospitals & Emergency Care
+  { id: 'fb-hosp-1', name: 'Karolinska Universitetssjukhuset Solna', category: 'hospital', lat: 59.3526, lng: 18.0332, address: 'Eugeniavägen 3, Solna', website: 'https://www.karolinska.se', source: 'fallback' },
+  { id: 'fb-hosp-2', name: 'Karolinska Universitetssjukhuset Huddinge', category: 'hospital', lat: 59.2209, lng: 17.9403, address: 'Hälsovägen 13, Flemingsberg', website: 'https://www.karolinska.se', source: 'fallback' },
+  { id: 'fb-hosp-3', name: 'Södersjukhuset (SÖS)', category: 'hospital', lat: 59.3097, lng: 18.0558, address: 'Sjukhusbacken 10, Södermalm', website: 'https://www.sodersjukhuset.se', source: 'fallback' },
+  { id: 'fb-hosp-4', name: 'Danderyds sjukhus', category: 'hospital', lat: 59.3913, lng: 18.0408, address: 'Mörbygårdsvägen 2, Danderyd', website: 'https://www.ds.se', source: 'fallback' },
+  { id: 'fb-hosp-5', name: 'Capio S:t Görans sjukhus', category: 'hospital', lat: 59.3347, lng: 18.0218, address: 'Sankt Göransplan 1, Kungsholmen', website: 'https://capiostgoran.se', source: 'fallback' },
+  { id: 'fb-hosp-6', name: 'Södertälje sjukhus', category: 'hospital', lat: 59.1932, lng: 17.6416, address: 'Erik Dahlbergs väg 9, Södertälje', website: 'https://www.sodertaljesjukhus.se', source: 'fallback' },
+
+  // Police Stations (Polisen)
+  { id: 'fb-pol-1', name: 'Polisen Norrmalm / City (Kungsholmen)', category: 'police_station', lat: 59.3301, lng: 18.0419, address: 'Bergsgatan 39, Kungsholmen', website: 'https://polisen.se', source: 'fallback' },
+  { id: 'fb-pol-2', name: 'Polisen Södermalm', category: 'police_station', lat: 59.3156, lng: 18.0762, address: 'Tjärhovsgatan 23, Södermalm', website: 'https://polisen.se', source: 'fallback' },
+  { id: 'fb-pol-3', name: 'Polisen Solna', category: 'police_station', lat: 59.3609, lng: 18.0046, address: 'Sundbybergsvägen 15, Solna', website: 'https://polisen.se', source: 'fallback' },
+  { id: 'fb-pol-4', name: 'Polisen Vällingby', category: 'police_station', lat: 59.3635, lng: 17.8712, address: 'Pajalagatan 42, Vällingby', website: 'https://polisen.se', source: 'fallback' },
+  { id: 'fb-pol-5', name: 'Polisen Globen', category: 'police_station', lat: 59.2932, lng: 18.0811, address: 'Arenaslingan 3, Johanneshov', website: 'https://polisen.se', source: 'fallback' },
+  { id: 'fb-pol-6', name: 'Polisen Flemingsberg', category: 'police_station', lat: 59.2194, lng: 17.9437, address: 'Blickagången 1, Huddinge', website: 'https://polisen.se', source: 'fallback' },
+
+  // Fire Stations (Brandstationer)
+  { id: 'fb-fire-1', name: 'Johannes brandstation', category: 'fire_station', lat: 59.3422, lng: 18.0642, address: 'Malmskillnadsgatan 64, Norrmalm', website: 'https://www.storstockholm.brand.se', source: 'fallback' },
+  { id: 'fb-fire-2', name: 'Katarina brandstation', category: 'fire_station', lat: 59.3143, lng: 18.0793, address: 'Tjärhovsgatan 11, Södermalm', website: 'https://www.storstockholm.brand.se', source: 'fallback' },
+  { id: 'fb-fire-3', name: 'Kungsholmens brandstation', category: 'fire_station', lat: 59.3304, lng: 18.0394, address: 'Kronobergsgatan 2, Kungsholmen', website: 'https://www.storstockholm.brand.se', source: 'fallback' },
+  { id: 'fb-fire-4', name: 'Östermalms brandstation', category: 'fire_station', lat: 59.3396, lng: 18.0897, address: 'Artillerigatan 69, Östermalm', website: 'https://www.storstockholm.brand.se', source: 'fallback' },
+  { id: 'fb-fire-5', name: 'Solna brandstation', category: 'fire_station', lat: 59.3549, lng: 18.0079, address: 'Armégatan 30, Solna', website: 'https://www.storstockholm.brand.se', source: 'fallback' },
+  { id: 'fb-fire-6', name: 'Brännkyrka brandstation', category: 'fire_station', lat: 59.2896, lng: 18.0155, address: 'Bäckvägen 130, Hägersten', website: 'https://www.storstockholm.brand.se', source: 'fallback' },
 ];

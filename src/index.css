@@ -110,3 +110,37 @@ h3,
 .leaflet-control-attribution a {
   color: var(--accent) !important;
 }
+
+@keyframes home-pulse-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.75;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+}
+
+.home-spotlight-pulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  animation: home-pulse-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-spotlight-pulse {
+    animation: none;
+    opacity: 0.3;
+    transform: translate(-50%, -50%) scale(1.25);
+  }
+}

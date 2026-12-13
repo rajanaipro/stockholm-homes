@@ -29,7 +29,9 @@ import type {
   LiveStockholmWeather,
   OfficeLocation,
   PoiItem,
+  RoadRoutingSnapshot,
   SafetyRefreshSnapshot,
+  SavedHome,
 } from '../types';
 
 export interface AssistantPanelProps {
@@ -56,6 +58,9 @@ export interface AssistantPanelProps {
   isCachingAll?: boolean;
   safetySnapshot?: SafetyRefreshSnapshot | null;
   legendSnapshot?: LegendKnowledgeSnapshot | null;
+  homes?: SavedHome[];
+  selectedHomeIds?: string[];
+  roadRouting?: RoadRoutingSnapshot | null;
 }
 
 export function AssistantPanel({
@@ -82,6 +87,9 @@ export function AssistantPanel({
   isCachingAll = false,
   safetySnapshot = null,
   legendSnapshot = null,
+  homes = [],
+  selectedHomeIds = [],
+  roadRouting = null,
 }: AssistantPanelProps) {
   const { lang, svContent, t } = useLanguage();
   const starterPrompts = [
@@ -91,6 +99,55 @@ export function AssistantPanel({
     t('ai.starter4'),
   ];
   const [llmState, setLlmState] = useState<LlmClientState>(() => llmClient.getState());
+  const aiDownloadStartRef = useRef<number | null>(null);
+  const cacheStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (llmState.status === 'downloading') {
+      if (aiDownloadStartRef.current === null) aiDownloadStartRef.current = Date.now();
+    } else {
+      aiDownloadStartRef.current = null;
+    }
+  }, [llmState.status]);
+
+  useEffect(() => {
+    if (isCachingAll) {
+      if (cacheStartRef.current === null) cacheStartRef.current = Date.now();
+    } else {
+      cacheStartRef.current = null;
+    }
+  }, [isCachingAll]);
+
+  const formatEta = (sec: number) => {
+    const rounded = Math.max(1, Math.round(sec));
+    if (rounded < 60) return `${rounded}s`;
+    const mins = Math.floor(rounded / 60);
+    const rem = rounded % 60;
+    return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
+  };
+
+  const aiEtaText = (() => {
+    if (llmState.status !== 'downloading') return '';
+    const pct = llmState.progress?.percent ?? 0;
+    if (pct <= 1 || aiDownloadStartRef.current === null) {
+      return t('ai.etaEstimating');
+    }
+    const elapsedSec = (Date.now() - aiDownloadStartRef.current) / 1000;
+    if (elapsedSec < 0.5) return t('ai.etaEstimating');
+    const remainingSec = (elapsedSec / pct) * (100 - pct);
+    return t('ai.etaLeft', { eta: formatEta(remainingSec) });
+  })();
+
+  const cacheEtaText = (() => {
+    if (!isCachingAll || !cacheProgress) return '';
+    const { completed, total } = cacheProgress;
+    if (completed <= 0 || cacheStartRef.current === null) {
+      return t('ai.etaLeft', { eta: formatEta(Math.max(10, total * 1.5)) });
+    }
+    const elapsedSec = (Date.now() - cacheStartRef.current) / 1000;
+    const remainingSec = (elapsedSec / completed) * Math.max(0, total - completed);
+    return t('ai.etaLeft', { eta: formatEta(remainingSec) });
+  })();
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<AssistantMessage[]>(() => [
     {
@@ -174,6 +231,9 @@ export function AssistantPanel({
       svContent,
       safetySnapshot,
       legendData: legendSnapshot,
+      homes,
+      selectedHomeIds,
+      roadRouting,
     });
 
     if (retrieved.matchedNeighborhoodId) {
@@ -185,6 +245,7 @@ export function AssistantPanel({
 
     if (
       retrieved.actions.focusNeighborhoodIds?.length ||
+      retrieved.actions.focusHomeIds?.length ||
       retrieved.actions.flyTo ||
       retrieved.actions.enablePoiCategories?.length
     ) {
@@ -412,6 +473,7 @@ export function AssistantPanel({
                             <div className="flex items-center justify-between text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
                               <span className="truncate max-w-[190px]">
                                 {llmState.progress?.file ?? t('ai.preparingWeights')}
+                                {aiEtaText ? ` · ${aiEtaText}` : ''}
                               </span>
                               <button
                                 type="button"
@@ -528,6 +590,7 @@ export function AssistantPanel({
                                       cacheProgress.stageLabel ??
                                       getPoiCategoryShortLabel(cacheProgress.currentCategory, lang),
                                   })}
+                                  {cacheEtaText ? ` · ${cacheEtaText}` : ''}
                                 </span>
                                 {onCancelCacheAll && (
                                   <button

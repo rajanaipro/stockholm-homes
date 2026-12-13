@@ -171,7 +171,10 @@ describe('SuburbFilterBar + AreasPanel', () => {
     fireEvent.click(screen.getByLabelText('Gyms'));
     expect(screen.getByRole('heading', { name: 'Vasastan' })).toBeInTheDocument();
 
-    // Social section links (Instagram & YouTube) below Rentals
+    // Expandable Rentals & Social section links
+    fireEvent.click(screen.getAllByRole('button', { name: /Rentals/i })[0]);
+    expect(screen.getAllByRole('link', { name: /Qasa/i }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: /Social/i })[0]);
     const instagramLinks = screen.getAllByRole('link', { name: /Instagram/i });
     const youtubeLinks = screen.getAllByRole('link', { name: /YouTube/i });
     expect(instagramLinks.length).toBeGreaterThan(0);

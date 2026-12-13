@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildQasaAreaUrl, buildSamtryggAreaUrl, NEIGHBORHOODS } from '../../data/neighborhoods';
+import {
+  buildQasaAreaUrl,
+  buildResidensportalenAreaUrl,
+  buildSamtryggAreaUrl,
+  NEIGHBORHOODS,
+} from '../../data/neighborhoods';
 import { NEIGHBORHOOD_EXTRAS } from '../../data/neighborhoodExtras';
 import { METRO_STATIONS } from '../../data/metro';
 import { getStationDetail } from '../../data/stationDetails';
@@ -49,6 +54,9 @@ describe('neighborhoods, geo matching, and citations', () => {
       );
       expect(buildSamtryggAreaUrl(n.searchAreaQuery, n.center)).toContain(`lat=${n.center.lat}`);
       expect(buildSamtryggAreaUrl(n.searchAreaQuery, n.center)).toContain(`lng=${n.center.lng}`);
+      expect(buildResidensportalenAreaUrl(n.searchAreaQuery)).toBe(
+        'https://www.residensportalen.com/objects/'
+      );
     }
   });
 

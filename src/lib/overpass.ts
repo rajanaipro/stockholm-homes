@@ -54,6 +54,10 @@ export const POI_CATEGORY_META: Record<PoiCategory, PoiCategoryMeta> = {
   library: { label: 'Libraries (Bibliotek)', shortLabel: 'Libraries', group: 'secondary', color: '#0369A1' },
   mall: { label: 'Malls & Shopping Centers', shortLabel: 'Malls', group: 'secondary', color: '#9A6700' },
   museum_historic: { label: 'Museums & Historic Sites', shortLabel: 'Museums & History', group: 'secondary', color: '#92400E' },
+  hotel: { label: 'Hotels & Stays', shortLabel: 'Hotels', group: 'secondary', color: '#4F46E5' },
+  police_station: { label: 'Police Stations (Polisen)', shortLabel: 'Police', group: 'secondary', color: '#1E3A8A' },
+  fire_station: { label: 'Fire Stations (Brandstation)', shortLabel: 'Fire Stations', group: 'secondary', color: '#EA580C' },
+  hospital: { label: 'Hospitals & Emergency (Sjukhus)', shortLabel: 'Hospitals', group: 'secondary', color: '#B91C1C' },
   train_station: { label: 'Commuter Train Stations (J)', shortLabel: 'Trains (J)', group: 'primary', color: '#BE185D' },
   tram_stop: { label: 'Tram & Tvärbanan Stops (L)', shortLabel: 'Trams (L)', group: 'primary', color: '#D97706' },
   bus_stop: { label: 'SL Bus Stops & Hubs (B)', shortLabel: 'Buses (B)', group: 'primary', color: '#0284C7' },
@@ -79,6 +83,10 @@ const POI_CATEGORY_SV: Record<PoiCategory, { label: string; shortLabel: string }
   library: { label: 'Bibliotek', shortLabel: 'Bibliotek' },
   mall: { label: 'Köpcentrum & gallerior', shortLabel: 'Köpcentrum' },
   museum_historic: { label: 'Museer & historia', shortLabel: 'Museer' },
+  hotel: { label: 'Hotell & boende', shortLabel: 'Hotell' },
+  police_station: { label: 'Polisstationer', shortLabel: 'Polis' },
+  fire_station: { label: 'Brandstationer', shortLabel: 'Brandstation' },
+  hospital: { label: 'Sjukhus & akutmottagning', shortLabel: 'Sjukhus' },
   train_station: { label: 'Pendeltåg & tågstationer (J)', shortLabel: 'Tåg (J)' },
   tram_stop: { label: 'Spårvagn & Tvärbanan (L)', shortLabel: 'Spårvagn (L)' },
   bus_stop: { label: 'SL-bussar & knutpunkter (B)', shortLabel: 'Buss (B)' },
@@ -121,6 +129,10 @@ export const SECONDARY_POI_CATEGORIES: PoiCategory[] = [
   'library',
   'mall',
   'museum_historic',
+  'hotel',
+  'hospital',
+  'police_station',
+  'fire_station',
 ];
 
 function safePoiHttpUrl(raw?: string): string | undefined {
@@ -245,12 +257,23 @@ export function classifyOsmElement(tags: Record<string, string>): PoiCategory | 
   }
   if (amenity === 'school' || amenity === 'kindergarten') return 'school';
   if (amenity === 'pharmacy') return 'pharmacy';
-  if (amenity === 'clinic' || amenity === 'hospital' || amenity === 'doctors') return 'clinic';
+  if (amenity === 'police') return 'police_station';
+  if (amenity === 'fire_station') return 'fire_station';
+  if (amenity === 'hospital' || tags.healthcare === 'hospital') return 'hospital';
+  if (amenity === 'clinic' || amenity === 'doctors') return 'clinic';
   if (amenity === 'pub' || amenity === 'bar' || amenity === 'restaurant') return 'pub_restaurant';
   if (amenity === 'cinema') return 'cinema';
   if (amenity === 'library') return 'library';
   if (shop === 'mall') return 'mall';
   if (tags.tourism === 'museum' || (tags.historic && tags.name)) return 'museum_historic';
+  if (
+    tags.tourism === 'hotel' ||
+    tags.tourism === 'hostel' ||
+    tags.tourism === 'motel' ||
+    tags.tourism === 'guest_house'
+  ) {
+    return 'hotel';
+  }
   if (tags.railway === 'tram_stop') return 'tram_stop';
   if ((tags.railway === 'station' || tags.railway === 'halt') && tags.station !== 'subway') {
     return 'train_station';
@@ -313,6 +336,14 @@ export function buildCategoryOverpassQuery(category: PoiCategory): string {
       return `[out:json][timeout:18];(nwr["shop"~"mall|department_store"]["name"](${STOCKHOLM_BBOX}););out center 250;`;
     case 'museum_historic':
       return `[out:json][timeout:18];(nwr["tourism"~"museum|gallery|attraction"]["name"](${STOCKHOLM_BBOX});nwr["historic"~"castle|palace|monument|memorial|manor|fort|ruins"]["name"](${STOCKHOLM_BBOX}););out center 400;`;
+    case 'hotel':
+      return `[out:json][timeout:18];(nwr["tourism"~"^(hotel|hostel|motel|guest_house)$"]["name"](${STOCKHOLM_BBOX}););out center 450;`;
+    case 'police_station':
+      return `[out:json][timeout:18];(nwr["amenity"="police"](${STOCKHOLM_BBOX}););out center 120;`;
+    case 'fire_station':
+      return `[out:json][timeout:18];(nwr["amenity"="fire_station"](${STOCKHOLM_BBOX}););out center 120;`;
+    case 'hospital':
+      return `[out:json][timeout:18];(nwr["amenity"="hospital"](${STOCKHOLM_BBOX});nwr["healthcare"="hospital"](${STOCKHOLM_BBOX}););out center 120;`;
     case 'train_station':
       return `[out:json][timeout:18];(nwr["railway"~"station|halt"]["station"!="subway"]["name"](${STOCKHOLM_BBOX}););out center 250;`;
     case 'tram_stop':
@@ -388,6 +419,26 @@ export function getTypicalHoursForPoi(
     return lang === 'sv'
       ? 'Vanligtvis: Tis–sön 11:00–17:00 (ofta stängt mån)'
       : 'Typical: Tue–Sun 11:00–17:00 (many closed Mon)';
+  }
+  if (poi.category === 'hotel') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Reception dygnet runt (incheckning ~15:00)'
+      : 'Typical: 24/7 reception (check-in ~15:00)';
+  }
+  if (poi.category === 'police_station') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Mån–fre 08:00–16:00 (112 akut dygnet runt)'
+      : 'Typical: Mon–Fri 08:00–16:00 (112 emergency 24/7)';
+  }
+  if (poi.category === 'fire_station') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Utryckning dygnet runt (ring 112)'
+      : 'Typical: 24/7 emergency dispatch (call 112)';
+  }
+  if (poi.category === 'hospital') {
+    return lang === 'sv'
+      ? 'Vanligtvis: Akutmottagning dygnet runt (ring 1177 / 112)'
+      : 'Typical: 24/7 emergency care (call 1177 / 112)';
   }
   if (poi.category === 'salon') {
     return lang === 'sv'

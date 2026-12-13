@@ -8,16 +8,24 @@ import {
 } from '../data/neighborhoods';
 import { getStationDetail } from '../data/stationDetails';
 import { FALLBACK_POIS } from '../data/fallbackPois';
-import { getCorridorLabel, getDirectToCentralenInfo } from './areaFilters';
+import { getCorridorLabel, getDirectToCentralenInfo, getSafetyTierLabel } from './areaFilters';
 import { computeCommute, haversineKm } from './commute';
 import { buildLegendKnowledgeSnapshot } from './dataCache';
-import { pointInPolygon } from './geo';
+import { estimateStockholmDriving, getSuburbDrivingInfo } from './driving';
+import { findNeighborhoodForPoint, pointInPolygon } from './geo';
 import {
   buildGoogleMapsPlaceUrl,
+  findNearestPoi,
   getPoiCategoryLabel,
   getPoiCategoryShortLabel,
   getTypicalHoursForPoi,
 } from './overpass';
+import { getHomeDisplayName } from './shortlist';
+import {
+  computeCommuteWeatherDelay,
+  computeDrivingWeatherDelay,
+  getSeasonalCommuteTip,
+} from './weather';
 import {
   expandQueryVariants,
   foldDiacritics,
@@ -36,6 +44,8 @@ import type {
   OfficeLocation,
   PoiCategory,
   PoiItem,
+  RoadRoutingSnapshot,
+  SavedHome,
   SvContentPack,
 } from '../types';
 
@@ -52,6 +62,10 @@ const POI_KEYWORD_MAP: Array<{ category: PoiCategory; keywords: string[] }> = [
   { category: 'salon', keywords: ['salon', 'salons', 'haircut', 'hairdresser', 'barber', 'salong', 'frisor', 'klippning'] },
   { category: 'park', keywords: ['park', 'parks', 'nature', 'beach', 'trail', 'trails', 'forest', 'lake', 'parker', 'natur', 'strand', 'bad', 'skog', 'sjo'] },
   { category: 'museum_historic', keywords: ['museum', 'museums', 'historic', 'history', 'culture', 'cultural', 'slott', 'palace', 'museer', 'historia', 'kultur'] },
+  { category: 'hotel', keywords: ['hotel', 'hotels', 'hostel', 'hostels', 'stay', 'stays', 'accommodation', 'lodging', 'hotell', 'vandrarhem'] },
+  { category: 'police_station', keywords: ['police', 'police station', 'police stations', 'polis', 'polisstation', 'polisen'] },
+  { category: 'fire_station', keywords: ['fire', 'fire station', 'fire stations', 'brandstation', 'brandkar', 'raddningstjanst'] },
+  { category: 'hospital', keywords: ['hospital', 'hospitals', 'emergency', 'er', 'sjukhus', 'akut', 'akutmottagning', 'karolinska', 'sodersjukhuset'] },
   { category: 'pub_restaurant', keywords: ['restaurant', 'restaurants', 'pub', 'pubs', 'bar', 'bars', 'cafe', 'cafes', 'dining', 'food', 'eat', 'bakery', 'restaurang', 'restauranger', 'krog', 'fik', 'kafe', 'bageri', 'mat'] },
   { category: 'cinema', keywords: ['cinema', 'cinemas', 'movie', 'movies', 'film', 'biograf', 'bio'] },
   { category: 'library', keywords: ['library', 'libraries', 'bibliotek'] },
@@ -81,6 +95,9 @@ export interface RetrieverContext {
   svContent?: SvContentPack | null;
   safetySnapshot?: import('../types').SafetyRefreshSnapshot | null;
   legendData?: LegendKnowledgeSnapshot | null;
+  homes?: SavedHome[];
+  selectedHomeIds?: string[];
+  roadRouting?: RoadRoutingSnapshot | null;
 }
 
 export interface RetrievedAssistantResult {
@@ -241,19 +258,54 @@ function matchPoiCategories(norm: string): PoiCategory[] {
   return Array.from(cats);
 }
 
-function getPoiPool(pois: PoiItem[], lang: Language): PoiItem[] {
+interface IndexedPoiPool {
+  pool: PoiItem[];
+  byCategory: Map<PoiCategory, PoiItem[]>;
+}
+
+const POI_POOL_CACHE = new WeakMap<PoiItem[], Partial<Record<Language, IndexedPoiPool>>>();
+
+function getIndexedPoiPool(pois: PoiItem[], lang: Language): IndexedPoiPool {
+  const perLang = POI_POOL_CACHE.get(pois);
+  const cached = perLang?.[lang];
+  if (cached) return cached;
+
   const withHours = (p: PoiItem): PoiItem => {
     if (p.openingHours || p.typicalHours) return p;
     const typicalHours = getTypicalHoursForPoi(p, lang);
     return typicalHours ? { ...p, typicalHours } : p;
   };
   const merged = pois.map(withHours);
+  const byCategory = new Map<PoiCategory, PoiItem[]>();
+  for (const item of merged) {
+    const bucket = byCategory.get(item.category);
+    if (bucket) bucket.push(item);
+    else byCategory.set(item.category, [item]);
+  }
   for (const fb of FALLBACK_POIS) {
-    if (!merged.some((p) => p.category === fb.category && haversineKm(p, fb) < 0.06)) {
-      merged.push(withHours(fb));
+    const existing = byCategory.get(fb.category) ?? [];
+    if (!existing.some((p) => haversineKm(p, fb) < 0.06)) {
+      const hydrated = withHours(fb);
+      merged.push(hydrated);
+      existing.push(hydrated);
+      byCategory.set(fb.category, existing);
     }
   }
-  return merged;
+  const entry: IndexedPoiPool = { pool: merged, byCategory };
+  POI_POOL_CACHE.set(pois, { ...perLang, [lang]: entry });
+  return entry;
+}
+
+function getPoisForCategories(
+  byCategory: Map<PoiCategory, PoiItem[]>,
+  categories: PoiCategory[]
+): PoiItem[] {
+  const result: PoiItem[] = [];
+  for (const cat of categories) {
+    const items = byCategory.get(cat);
+    if (items) result.push(...items);
+  }
+  return result;
 }
 
 function formatPlatformType(
@@ -298,6 +350,272 @@ function localizeHoodForRetriever(
   };
 }
 
+function matchSavedHomes(variants: string[], homes: SavedHome[]): SavedHome[] {
+  if (homes.length === 0) return [];
+  const matched: SavedHome[] = [];
+  for (const home of homes) {
+    const candidates = [home.customName, home.title, home.address]
+      .filter((s): s is string => typeof s === 'string' && s.trim().length >= 4)
+      .map((s) => normalizeQuery(s))
+      .filter((s) => s.length >= 4);
+    if (
+      candidates.some((cand) => variants.some((v) => v.includes(cand)))
+    ) {
+      matched.push(home);
+    }
+  }
+  return matched;
+}
+
+function buildShortlistAssistantResult(
+  rawQuery: string,
+  norm: string,
+  matchedHomes: SavedHome[],
+  allHomes: SavedHome[],
+  matchedCategories: PoiCategory[],
+  ctx: RetrieverContext,
+  lang: Language
+): RetrievedAssistantResult {
+  const isSv = lang === 'sv';
+  const basePool = matchedHomes.length > 0 ? matchedHomes : allHomes;
+
+  // Attribute & status filters
+  const wantsParking = /\b(parking|parkering|garage|laddbox|ev charger)\b/.test(norm);
+  const wantsBalcony = /\b(balcony|balkong|terrace|terrass|uteplats)\b/.test(norm);
+  const wantsElevator = /\b(elevator|lift|hiss)\b/.test(norm);
+  const wantsFurnished = /\b(furnished|moblerad|moblerat)\b/.test(norm) && !/\b(unfurnished|omoblerad|omoblerat)\b/.test(norm);
+  const wantsUnfurnished = /\b(unfurnished|omoblerad|omoblerat)\b/.test(norm);
+  const wantsFavorite = /\b(favorite|favorites|favourite|favourites|favorit|favoriter)\b/.test(norm);
+  const wantsViewing = /\b(viewing|visning)\b/.test(norm);
+  const wantsApplied = /\b(applied|sokt)\b/.test(norm);
+  const wantsPassed = /\b(passed|bortvald)\b/.test(norm);
+  const wantsUnavailable = /\b(not available|unavailable|ej tillganglig|borttagen|uthyrd)\b/.test(norm);
+
+  const hasAttributeFilter =
+    wantsParking ||
+    wantsBalcony ||
+    wantsElevator ||
+    wantsFurnished ||
+    wantsUnfurnished ||
+    wantsFavorite ||
+    wantsViewing ||
+    wantsApplied ||
+    wantsPassed ||
+    wantsUnavailable;
+
+  let filtered = basePool.filter((h) => {
+    if (wantsParking && h.hasParking !== true && !h.parkingDetails) return false;
+    if (wantsBalcony && h.hasBalcony !== true) return false;
+    if (wantsElevator && h.hasElevator !== true) return false;
+    if (wantsFurnished && h.furnished !== 'furnished' && h.furnished !== 'partly') return false;
+    if (wantsUnfurnished && h.furnished !== 'unfurnished') return false;
+    if (wantsFavorite && h.status !== 'Favorite') return false;
+    if (wantsViewing && h.status !== 'Viewing') return false;
+    if (wantsApplied && h.status !== 'Applied') return false;
+    if (wantsPassed && h.status !== 'Passed') return false;
+    if (wantsUnavailable && h.status !== 'Not available') return false;
+    return true;
+  });
+
+  let emptyFilterNote = '';
+  if (filtered.length === 0 && hasAttributeFilter) {
+    emptyFilterNote = isSv
+      ? 'Inga av dina sparade bostäder matchade exakt det filtret — visar hela din bostadslista nedan.'
+      : 'None of your shortlisted homes matched that exact filter — showing all your saved homes below.';
+    filtered = basePool;
+  }
+
+  const { pool: poiPool } = getIndexedPoiPool(ctx.pois, lang);
+  const queryPoiCats: PoiCategory[] =
+    matchedCategories.length > 0 ? matchedCategories : ['ica', 'gym', 'park'];
+
+  const enriched = filtered.map((home) => {
+    const displayName = getHomeDisplayName(home);
+    const hasCoords = Number.isFinite(home.lat) && Number.isFinite(home.lng);
+    const hood = hasCoords ? findNeighborhoodForPoint(home) : null;
+    const commute = hasCoords
+      ? computeCommute(home, ctx.office, ctx.maxCommuteMinutes)
+      : null;
+    const shelter =
+      hood?.weatherCommute.stationShelter === 'Underground' ||
+      hood?.weatherCommute.stationShelter === 'Open-Air' ||
+      hood?.weatherCommute.stationShelter === 'Mixed'
+        ? hood.weatherCommute.stationShelter
+        : undefined;
+    const commuteDelay = commute
+      ? computeCommuteWeatherDelay(commute.legs ?? [], ctx.liveWeather, shelter)
+      : null;
+    const transitMin = commute
+      ? commute.totalMinutes + (commuteDelay?.totalExtra ?? 0)
+      : Infinity;
+    const driveInfo = hasCoords ? estimateStockholmDriving(home, ctx.office) : null;
+    const driveDelay = driveInfo
+      ? computeDrivingWeatherDelay(driveInfo.driveMinutes, ctx.liveWeather)
+      : null;
+    const driveMin = driveInfo
+      ? driveInfo.driveMinutes + (driveDelay?.extraMinutes ?? 0)
+      : Infinity;
+    const safetyTier = hood?.safetyTier ?? home.safetyTier;
+    const safetyLabel = safetyTier ? getSafetyTierLabel(safetyTier, lang) : '';
+
+    const nearestRequestedPoi =
+      hasCoords && matchedCategories.length > 0
+        ? findNearestPoi(home, poiPool, matchedCategories[0])
+        : null;
+    const nearestAmenities = hasCoords
+      ? queryPoiCats
+          .map((cat) => {
+            const hit = findNearestPoi(home, poiPool, cat);
+            return hit
+              ? `${getPoiCategoryShortLabel(cat, lang)}: ${hit.poi.name} (${Math.round(hit.distanceKm * 1000)}m)`
+              : null;
+          })
+          .filter((x): x is string => Boolean(x))
+      : [];
+
+    return {
+      home,
+      displayName,
+      hood,
+      commute,
+      transitMin,
+      driveInfo,
+      driveMin,
+      safetyLabel,
+      nearestRequestedPoi,
+      nearestAmenities,
+    };
+  });
+
+  // Sort by user intent
+  const wantsCheapest = /\b(cheapest|lowest rent|affordable|budget|billigast|lagst hyra)\b/.test(norm);
+  const wantsBiggest = /\b(biggest|largest|spacious|most rooms|storst|flest rum)\b/.test(norm);
+  const wantsFastest = /\b(fastest|quickest|closest|shortest commute|snabbast|narmast)\b/.test(norm);
+
+  const sorted = [...enriched].sort((a, b) => {
+    if (wantsCheapest) {
+      return (a.home.rentSek ?? Infinity) - (b.home.rentSek ?? Infinity);
+    }
+    if (wantsBiggest) {
+      return (b.home.sizeSqm ?? 0) - (a.home.sizeSqm ?? 0);
+    }
+    if (wantsFastest) {
+      return a.transitMin - b.transitMin;
+    }
+    if (matchedCategories.length > 0) {
+      const da = a.nearestRequestedPoi?.distanceKm ?? Infinity;
+      const db = b.nearestRequestedPoi?.distanceKm ?? Infinity;
+      if (da !== db) return da - db;
+    }
+    return a.transitMin - b.transitMin;
+  });
+
+  const top = sorted[0];
+  const wantsNotes = /\b(note|notes|anteckning|anteckningar|comment)\b/.test(norm);
+
+  const summaryItems = sorted.map((item) => {
+    const h = item.home;
+    const specs: string[] = [];
+    if (h.rentSek !== undefined) specs.push(`${h.rentSek.toLocaleString()} SEK/mo`);
+    if (h.sizeSqm !== undefined) specs.push(`${h.sizeSqm} m²`);
+    if (h.rooms !== undefined) specs.push(`${h.rooms} rm`);
+    if (h.floor) specs.push(`${isSv ? 'Vån' : 'Fl'} ${h.floor}`);
+    if (h.hasParking || h.parkingDetails) {
+      specs.push(h.parkingDetails ? `${isSv ? 'Parkering' : 'Parking'}: ${h.parkingDetails}` : isSv ? 'Parkering' : 'Parking');
+    }
+    if (h.hasBalcony) specs.push(isSv ? 'Balkong' : 'Balcony');
+    if (h.hasElevator) specs.push(isSv ? 'Hiss' : 'Elevator');
+    if (Number.isFinite(item.transitMin)) {
+      specs.push(`${item.transitMin} min ${isSv ? 'kollektiv' : 'transit'}`);
+    }
+    if (item.driveInfo && Number.isFinite(item.driveMin)) {
+      specs.push(`${item.driveMin} min ${isSv ? 'bil' : 'drive'} (${item.driveInfo.distanceKm} km)`);
+    }
+    if (item.safetyLabel) specs.push(item.safetyLabel);
+    specs.push(`${isSv ? 'Status' : 'Status'}: ${h.status}`);
+    return `${item.displayName}${h.address ? ` (${h.address})` : ''} — ${specs.join(' · ')}`;
+  });
+
+  const facts: AssistantFactSection[] = [
+    {
+      title: isSv
+        ? `Sparade bostäder (${sorted.length})`
+        : `Shortlisted Homes (${sorted.length})`,
+      items: summaryItems,
+    },
+  ];
+
+  const amenityItems = sorted
+    .filter((item) => item.nearestAmenities.length > 0)
+    .map((item) => `${item.displayName}: ${item.nearestAmenities.join(' · ')}`);
+  if (amenityItems.length > 0) {
+    facts.push({
+      title: isSv
+        ? 'Närmaste cachade platser från varje bostad'
+        : 'Nearest Cached Amenities from Each Home',
+      items: amenityItems,
+    });
+  }
+
+  const noteItems = sorted
+    .filter((item) => item.home.notes.trim().length > 0)
+    .map((item) => `${item.displayName}: "${item.home.notes.trim()}"`);
+  if (noteItems.length > 0) {
+    facts.push({
+      title: isSv ? 'Dina anteckningar' : 'Your Saved Notes',
+      items: noteItems,
+    });
+  }
+
+  let instantAnswer: string;
+  if (emptyFilterNote) {
+    instantAnswer = emptyFilterNote;
+  } else if (wantsNotes && noteItems.length > 0) {
+    instantAnswer = noteItems.join(' | ');
+  } else if (wantsCheapest && top.home.rentSek !== undefined) {
+    instantAnswer = isSv
+      ? `Billigast i din lista är ${top.displayName} (${top.home.rentSek.toLocaleString()} kr/mån${top.home.sizeSqm ? `, ${top.home.sizeSqm} m²` : ''}).`
+      : `The cheapest home on your shortlist is ${top.displayName} (${top.home.rentSek.toLocaleString()} SEK/mo${top.home.sizeSqm ? `, ${top.home.sizeSqm} m²` : ''}).`;
+  } else if (wantsBiggest && top.home.sizeSqm !== undefined) {
+    instantAnswer = isSv
+      ? `Störst i din lista är ${top.displayName} (${top.home.sizeSqm} m²${top.home.rooms ? `, ${top.home.rooms} rum` : ''}).`
+      : `The largest home on your shortlist is ${top.displayName} (${top.home.sizeSqm} m²${top.home.rooms ? `, ${top.home.rooms} rooms` : ''}).`;
+  } else if (matchedCategories.length > 0 && top.nearestRequestedPoi) {
+    const catLabel = getPoiCategoryShortLabel(matchedCategories[0], lang);
+    const distM = Math.round(top.nearestRequestedPoi.distanceKm * 1000);
+    instantAnswer = isSv
+      ? `Närmast ${catLabel} är ${top.displayName}: ${top.nearestRequestedPoi.poi.name} ligger ${distM} m bort.`
+      : `${top.displayName} is closest to a ${catLabel}: ${top.nearestRequestedPoi.poi.name} is ${distM} m away.`;
+  } else if (sorted.length === 1) {
+    instantAnswer = summaryItems[0];
+  } else {
+    instantAnswer = isSv
+      ? `Hittade ${sorted.length} sparade bostäder. Snabbast pendling har ${top.displayName}${Number.isFinite(top.transitMin) ? ` (~${top.transitMin} min till ${ctx.office.name})` : ''}. Jag har markerat dem på kartan.`
+      : `Found ${sorted.length} shortlisted homes. Fastest commute is ${top.displayName}${Number.isFinite(top.transitMin) ? ` (~${top.transitMin} min to ${ctx.office.name})` : ''}. I highlighted them on the map.`;
+  }
+
+  // Silence unused rawQuery warning while keeping signature clean
+  void rawQuery;
+
+  const focusHomeIds = sorted.slice(0, 4).map((item) => item.home.id);
+  const llmContext = facts.map((f) => `${f.title}:\n- ${f.items.join('\n- ')}`).join('\n\n');
+
+  return {
+    instantAnswer,
+    facts,
+    llmContext,
+    actions: {
+      focusHomeIds,
+      ...(matchedCategories.length > 0 ? { enablePoiCategories: matchedCategories } : {}),
+      summaryLabels: [
+        isSv
+          ? `Karta: ${focusHomeIds.length} sparade bostäder`
+          : `Map: ${focusHomeIds.length} shortlisted homes`,
+      ],
+    },
+  };
+}
+
 export function retrieveAssistantResponse(
   rawQuery: string,
   ctx: RetrieverContext
@@ -312,6 +630,12 @@ export function retrieveAssistantResponse(
   let matchedHoods = matchNeighborhoods(variants);
   let matchedStations = matchStations(variants);
   const matchedCategories = matchPoiCategories(norm);
+  const savedHomes = ctx.homes ?? [];
+  const matchedHomes = matchSavedHomes(variants, savedHomes);
+  const wantsShortlist =
+    /\b(shortlist|shortlisted|saved home|saved homes|saved flat|saved flats|saved apartment|saved apartments|saved listing|saved listings|my home|my homes|my flat|my flats|my apartment|my apartments|my listing|my listings|my note|my notes|sparade|mina bostader|min bostad|bostadslista|kortlista|mina anteckningar|not available|ej tillganglig)\b/.test(
+      norm
+    );
 
   const wantsStation =
     /\b(station|stations|stationer|transit|stop|stops|hallplats|hallplatser|exit|exits|utgang|utgangar|uppgang|uppgangar|entrance|entrances|platform|perrong|plattform|elevator|hiss|escalator|rulltrappa|accessible|accessibility|tillganglighet|amenity|amenities|transfer|transfers|byten|art|konst|covered|tak|underground|underjordisk|open air)\b/.test(
@@ -329,7 +653,7 @@ export function retrieveAssistantResponse(
   const wantsCommute = /\b(commute|pendling|pendla|time|restid|minutes|minuter|weather|vader|winter|vinter|snow|sno|wind|vind|centralen|t-centralen|train|tag)\b/.test(norm);
   const wantsSafety = /\b(safe|safety|trygg|trygghet|saker|sakerhet|crime|police|polis|rent|hyra|price|cost|sek|kr)\b/.test(norm);
   const wantsSafetyLegend =
-    /\b(lineage|methodology|calculated|calculate|how are safety|safety score|safety scores|safety tier|safety tiers|above average|above-average|mixed|high safety|trygghetsbetyg|datakallor|beraknas|over medel|blandad|hog trygghet|trygghetsmatningen|kolada|n07403|utsatta)\b/.test(
+    /\b(lineage|methodology|calculated|calculate|how are safety|safety score|safety scores|safety tier|safety tiers|perceived safety|consistently calm|active urban|varies by block|priority focus|above average|above-average|mixed|high safety|trygghetsbetyg|upplevd trygghet|datakallor|beraknas|over medel|blandad|hog trygghet|jamn och hog|livligt stadsliv|varierar efter kvarter|prioriterade fokusomraden|trygghetsmatningen|kolada|n07403|utsatta)\b/.test(
       norm
     ) ||
     (wantsSafety && matchedHoods.length === 0 && matchedStations.length === 0);
@@ -354,11 +678,11 @@ export function retrieveAssistantResponse(
       const lineage = isSv ? legend.safetyLineageSv : legend.safetyLineageEn;
       answerParts.push(lineage);
 
-      const requestedTier = /\b(mixed|blandad)\b/.test(norm)
+      const requestedTier = /\b(mixed|blandad|varies by block|varierar efter kvarter)\b/.test(norm)
         ? 'mixed'
-        : /\b(above average|above-average|over medel)\b/.test(norm)
+        : /\b(above average|above-average|over medel|active urban|livligt stadsliv)\b/.test(norm)
           ? 'above-average'
-          : /\b(high safety|hog trygghet)\b/.test(norm)
+          : /\b(high safety|hog trygghet|consistently calm|jamn och hog)\b/.test(norm)
             ? 'high'
             : null;
 
@@ -447,6 +771,26 @@ export function retrieveAssistantResponse(
       norm
     );
 
+  if (
+    savedHomes.length > 0 &&
+    (wantsShortlist ||
+      matchedHomes.length > 0 ||
+      (wantsCompare &&
+        matchedHoods.length < 2 &&
+        ctx.selectedNeighborhoodIds.length < 2 &&
+        savedHomes.length >= 2))
+  ) {
+    return buildShortlistAssistantResult(
+      rawQuery,
+      norm,
+      matchedHomes,
+      savedHomes,
+      matchedCategories,
+      ctx,
+      lang
+    );
+  }
+
   if (wantsCompare) {
     const pickFromIds = (ids: string[]) =>
       ids
@@ -530,8 +874,8 @@ export function retrieveAssistantResponse(
             : `Quick Comparison (${ranked.length} suburbs${capNote})`,
           items: ranked.map(({ hood, direct }) =>
             isSv
-              ? `${hood.name} (${getCorridorLabel(hood.corridor, 'sv')}) · ~${direct.totalMinutes}m till T-Centralen (${direct.station.name}) · ${hood.rentRangeSek} · ${hood.safetyLabel} · ${hood.weatherCommute.label}`
-              : `${hood.name} (${hood.corridor}) · ~${direct.totalMinutes}m to T-Centralen (${direct.station.name}) · ${hood.rentRangeSek} · ${hood.safetyLabel} · ${hood.weatherCommute.label}`
+              ? `${hood.name} (${getCorridorLabel(hood.corridor, 'sv')}) · ~${direct.totalMinutes}m till T-Centralen (${direct.station.name}) · ${hood.rentRangeSek} · ${getSafetyTierLabel(hood.safetyTier, lang)} · ${hood.weatherCommute.label}`
+              : `${hood.name} (${hood.corridor}) · ~${direct.totalMinutes}m to T-Centralen (${direct.station.name}) · ${hood.rentRangeSek} · ${getSafetyTierLabel(hood.safetyTier, lang)} · ${hood.weatherCommute.label}`
           ),
           links: ranked.slice(0, 4).map(({ hood }) => ({
             label: `Qasa: ${hood.name}`,
@@ -778,9 +1122,35 @@ export function retrieveAssistantResponse(
     const suburbItems: string[] = [
       `${isSv ? 'Känsla' : 'Vibe'}: ${primaryHood.vibe}`,
       `${isSv ? 'Typisk hyra' : 'Typical rent'}: ${primaryHood.rentRangeSek}`,
-      `${isSv ? 'Trygghet' : 'Safety'}: ${primaryHood.safetyLabel} — ${primaryHood.safetyNote}${safetyExtras.length > 0 ? ` (${safetyExtras.join(' · ')})` : ''}`,
-      `${isSv ? 'Vinterpendling' : 'Winter commute'}: ${primaryHood.weatherCommute.label}. ${primaryHood.weatherCommute.tip}`,
+      `${isSv ? 'Trygghet' : 'Safety'}: ${getSafetyTierLabel(primaryHood.safetyTier, lang)} — ${primaryHood.safetyNote}${safetyExtras.length > 0 ? ` (${safetyExtras.join(' · ')})` : ''}`,
+      `${isSv ? 'Vinterpendling' : 'Winter commute'}: ${primaryHood.weatherCommute.label}. ${getSeasonalCommuteTip({
+        winterTip: primaryHood.weatherCommute.tip,
+        stationShelter: primaryHood.weatherCommute.stationShelter,
+        stationName: getDirectToCentralenInfo(primaryHood).station.name,
+        liveWeather: ctx.liveWeather,
+        lang,
+      })}`,
+      (() => {
+        const drive = getSuburbDrivingInfo(primaryHood, ctx.office, ctx.roadRouting);
+        const driveDelay = computeDrivingWeatherDelay(drive.driveMinutes, ctx.liveWeather);
+        const totalDrive = drive.driveMinutes + driveDelay.extraMinutes;
+        return isSv
+          ? `Bil till ${ctx.office.name}: ${drive.distanceKm} km (~${totalDrive} min${driveDelay.extraMinutes > 0 ? ` inkl. +${driveDelay.extraMinutes}m väder` : ''})`
+          : `By car to ${ctx.office.name}: ${drive.distanceKm} km (~${totalDrive} min${driveDelay.extraMinutes > 0 ? ` incl. +${driveDelay.extraMinutes}m weather` : ''})`;
+      })(),
     ];
+
+    const homesInHood = savedHomes.filter((h) => h.suburbId === primaryHood.id);
+    if (homesInHood.length > 0) {
+      suburbItems.push(
+        `${isSv ? 'Sparade bostäder här' : 'Your shortlisted homes here'}: ${homesInHood
+          .map(
+            (h) =>
+              `${getHomeDisplayName(h)}${h.rentSek !== undefined ? ` (${h.rentSek.toLocaleString()} SEK)` : ''}`
+          )
+          .join(', ')}`
+      );
+    }
 
     if (wantsCulture || wantsEvents || wantsThingsToDo || !wantsStation) {
       suburbItems.push(
@@ -855,8 +1225,8 @@ export function retrieveAssistantResponse(
       } else if (wantsSafety) {
         answerParts.push(
           isSv
-            ? `${primaryHood.name}: ${primaryHood.safetyLabel} (${primaryHood.safetyNote}) Typisk hyra: ${primaryHood.rentRangeSek}.`
-            : `${primaryHood.name}: ${primaryHood.safetyLabel} (${primaryHood.safetyNote}) Typical rent: ${primaryHood.rentRangeSek}.`
+            ? `${primaryHood.name}: ${getSafetyTierLabel(primaryHood.safetyTier, lang)} (${primaryHood.safetyNote}) Typisk hyra: ${primaryHood.rentRangeSek}.`
+            : `${primaryHood.name}: ${getSafetyTierLabel(primaryHood.safetyTier, lang)} (${primaryHood.safetyNote}) Typical rent: ${primaryHood.rentRangeSek}.`
         );
       } else {
         answerParts.push(
@@ -869,7 +1239,7 @@ export function retrieveAssistantResponse(
   }
 
   // 3. Matching Local POIs & Opening Hours (plus nearby transit stations when asking about stations/transit)
-  const poiPool = getPoiPool(ctx.pois, lang);
+  const { pool: poiPool, byCategory: poiByCategory } = getIndexedPoiPool(ctx.pois, lang);
   const transitCategories: PoiCategory[] = wantsOtherStations
     ? ['train_station', 'tram_stop', 'bus_stop']
     : [];
@@ -943,9 +1313,8 @@ export function retrieveAssistantResponse(
 
   if (nonTransitCategories.length > 0 && (primaryHood || primaryStation)) {
     const anchor = primaryHood?.center ?? primaryStation!;
-    const areaPois = poiPool
+    const areaPois = getPoisForCategories(poiByCategory, nonTransitCategories)
       .filter((p) => {
-        if (!nonTransitCategories.includes(p.category)) return false;
         if (primaryHood) {
           return pointInPolygon(p, primaryHood.polygon) || haversineKm(p, primaryHood.center) <= 1.2;
         }
@@ -998,7 +1367,7 @@ export function retrieveAssistantResponse(
     }
   } else if (nonTransitCategories.length > 0) {
     const words = norm.split(' ').filter((w) => w.length >= 4 && !FUZZY_STOP_WORDS.has(w));
-    const catPois = poiPool.filter((p) => nonTransitCategories.includes(p.category));
+    const catPois = getPoisForCategories(poiByCategory, nonTransitCategories);
     const textMatched = catPois.filter((p) => {
       const haystack = normalizeQuery(`${p.name} ${p.address ?? ''}`);
       return words.some((w) => haystack.includes(w));

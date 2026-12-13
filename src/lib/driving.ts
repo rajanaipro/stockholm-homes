@@ -100,8 +100,12 @@ export function getSuburbDrivingInfo(
   return estimateStockholmDriving(hood.center, office);
 }
 
-export function buildGoogleMapsDrivingUrl(from: LatLng, to: LatLng): string {
+export function buildGoogleMapsDrivingUrl(
+  from: LatLng,
+  to: LatLng,
+  lang: 'en' | 'sv' = 'en'
+): string {
   const origin = `${from.lat.toFixed(5)},${from.lng.toFixed(5)}`;
   const dest = `${to.lat.toFixed(5)},${to.lng.toFixed(5)}`;
-  return `https://www.google.com/maps/dir/?api=1&hl=en&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=driving`;
+  return `https://www.google.com/maps/dir/?api=1&hl=${lang}&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=driving`;
 }

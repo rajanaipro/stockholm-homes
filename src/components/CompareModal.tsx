@@ -4,6 +4,7 @@ import { ExternalLink, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
 import { buildGoogleMapsTransitUrl, computeCommute } from '../lib/commute';
+import { getSafetyTierLabel } from '../lib/areaFilters';
 import { findNeighborhoodForPoint } from '../lib/geo';
 import { findNearestPoi } from '../lib/overpass';
 import { sanitizeHttpUrl } from '../lib/shortlist';
@@ -227,7 +228,7 @@ export function CompareModal({
                         <td key={h.id} className="py-2.5 px-3">
                           {hood ? (
                             <div className="space-y-1">
-                              <div className="font-semibold">{hood.safetyLabel}</div>
+                              <div className="font-semibold">{getSafetyTierLabel(hood.safetyTier, lang)}</div>
                               <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                                 {hood.name}
                               </div>

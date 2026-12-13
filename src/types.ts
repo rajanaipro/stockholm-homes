@@ -152,6 +152,11 @@ export interface LiveStockholmWeather {
   precipProbMaxPct?: number;
   snowDepthCm?: number;
   visibilityKm?: number;
+  humidityPct?: number;
+  cloudCoverPct?: number;
+  pressureHpa?: number;
+  windDirectionDeg?: number;
+  updatedAt?: string;
   nextHours?: LiveWeatherHourPoint[];
 }
 
@@ -208,6 +213,10 @@ export type PoiCategory =
   | 'library'
   | 'mall'
   | 'museum_historic'
+  | 'hotel'
+  | 'police_station'
+  | 'fire_station'
+  | 'hospital'
   | 'train_station'
   | 'tram_stop'
   | 'bus_stop'
@@ -259,6 +268,7 @@ export type LlmStatus = 'disabled' | 'downloading' | 'ready' | 'error';
 
 export interface AssistantAction {
   focusNeighborhoodIds?: string[];
+  focusHomeIds?: string[];
   flyTo?: { lat: number; lng: number; zoom?: number };
   enablePoiCategories?: PoiCategory[];
   highlightNeighborhoodId?: string;
@@ -281,25 +291,65 @@ export interface AssistantMessage {
   actions?: AssistantAction;
 }
 
-export type PropertyType = 'Apartment' | 'House' | 'Townhouse';
-export type ContractType = 'First-hand' | 'Second-hand' | 'Unknown';
-export type HomeStatus = 'New' | 'Applied' | 'Viewing' | 'Favorite' | 'Passed';
+export type PropertyType = 'Apartment' | 'House' | 'Townhouse' | 'Room';
+export type ContractType = 'First-hand' | 'Second-hand' | 'Owned' | 'Unknown';
+export type HomeStatus =
+  | 'New'
+  | 'Applied'
+  | 'Viewing'
+  | 'Favorite'
+  | 'Passed'
+  | 'Not available';
+export type ListingMode = 'rent' | 'buy';
+export type FurnishingStatus = 'furnished' | 'partly' | 'unfurnished';
+export type ExtractionMethod = 'gemini-nano' | 'hf-local' | 'regex' | 'manual';
+export type LocationSource =
+  | 'pin'
+  | 'url-coords'
+  | 'geocoded'
+  | 'transit-station'
+  | 'suburb-center'
+  | 'none';
 
 export interface SavedHome extends LatLng {
   id: string;
   title: string;
+  customName?: string;
   address: string;
   url: string;
   sourceSite: string;
+  listingMode?: ListingMode;
+  suburbId?: string;
+  municipality?: string;
+  safetyTier?: SafetyTier;
+  locationSource?: LocationSource;
+  closestTransitName?: string;
+  closestTransitLat?: number;
+  closestTransitLng?: number;
   rentSek?: number;
+  askingPriceSek?: number;
+  operatingCostSek?: number;
+  includedUtilities?: string[];
   sizeSqm?: number;
   rooms?: number;
+  floor?: string;
+  hasElevator?: boolean;
+  hasBalcony?: boolean;
+  hasParking?: boolean;
+  parkingDetails?: string;
+  furnished?: FurnishingStatus;
+  energyClass?: string;
+  petsAllowed?: boolean;
   propertyType: PropertyType;
   contractType: ContractType;
+  moveInDate?: string;
+  leaseDuration?: string;
   status: HomeStatus;
   notes: string;
+  extractionSource?: ExtractionMethod;
   isSample?: boolean;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface SharePayload {

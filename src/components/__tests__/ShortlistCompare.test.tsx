@@ -16,7 +16,7 @@ describe('ShortlistPanel and CompareModal', () => {
         office={CENTRALEN_DESTINATION}
         maxCommuteMinutes={30}
         pois={FALLBACK_POIS}
-        selectedHomeId={null}
+        selectedHomeIds={[]}
         compareIds={[SAMPLE_HOMES[0].id, SAMPLE_HOMES[1].id]}
         onAddHome={onAddHome}
         onUpdateHome={vi.fn()}
@@ -37,7 +37,7 @@ describe('ShortlistPanel and CompareModal', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Add Home/i }));
-    fireEvent.change(screen.getByPlaceholderText(/https:\/\/qasa\.se/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Samtrygg, Qasa, Residensportalen/i), {
       target: { value: 'https://qasa.se/p2/en/home/999' },
     });
     expect(screen.getByText(/Detected: Qasa/i)).toBeInTheDocument();
@@ -55,6 +55,86 @@ describe('ShortlistPanel and CompareModal', () => {
     expect(onAddHome.mock.calls[0][0].rentSek).toBe(18500);
   });
 
+  it('allows updating home name (map label) and notes on a saved card and clicking Save', () => {
+    const onUpdateHome = vi.fn();
+    render(
+      <ShortlistPanel
+        homes={[SAMPLE_HOMES[0]]}
+        office={CENTRALEN_DESTINATION}
+        maxCommuteMinutes={30}
+        pois={FALLBACK_POIS}
+        selectedHomeIds={[]}
+        compareIds={[]}
+        onAddHome={vi.fn()}
+        onUpdateHome={onUpdateHome}
+        onDeleteHome={vi.fn()}
+        onSelectHome={vi.fn()}
+        onToggleCompare={vi.fn()}
+        onOpenCompare={vi.fn()}
+        onClearSamples={vi.fn()}
+        onLoadSamples={vi.fn()}
+        onShare={vi.fn()}
+        onExportJson={vi.fn()}
+        onImportJson={vi.fn()}
+        onStartPickHome={vi.fn()}
+        isPickingHome={false}
+        pickedCoords={null}
+        onClearPickedCoords={vi.fn()}
+      />
+    );
+
+    const nameInput = screen.getByPlaceholderText(/Sunny Södermalm/i);
+    const notesInput = screen.getByPlaceholderText(/Pros, cons, balcony/i);
+    fireEvent.change(nameInput, { target: { value: 'My Top Pick' } });
+    fireEvent.change(notesInput, { target: { value: 'Great balcony view' } });
+
+    const saveBtn = screen.getByRole('button', { name: /^Save$/i });
+    expect(saveBtn).toBeEnabled();
+    fireEvent.click(saveBtn);
+
+    expect(onUpdateHome).toHaveBeenCalledTimes(1);
+    expect(onUpdateHome.mock.calls[0][0].customName).toBe('My Top Pick');
+    expect(onUpdateHome.mock.calls[0][0].notes).toBe('Great balcony view');
+  });
+
+  it('uses the listing checkbox for map selection and enables Compare when 2+ homes are selected', () => {
+    const onSelectHome = vi.fn();
+    render(
+      <ShortlistPanel
+        homes={SAMPLE_HOMES.slice(0, 2)}
+        office={CENTRALEN_DESTINATION}
+        maxCommuteMinutes={30}
+        pois={FALLBACK_POIS}
+        selectedHomeIds={[SAMPLE_HOMES[0].id, SAMPLE_HOMES[1].id]}
+        compareIds={[SAMPLE_HOMES[0].id, SAMPLE_HOMES[1].id]}
+        onAddHome={vi.fn()}
+        onUpdateHome={vi.fn()}
+        onDeleteHome={vi.fn()}
+        onSelectHome={onSelectHome}
+        onToggleCompare={onSelectHome}
+        onOpenCompare={vi.fn()}
+        onClearSamples={vi.fn()}
+        onLoadSamples={vi.fn()}
+        onShare={vi.fn()}
+        onExportJson={vi.fn()}
+        onImportJson={vi.fn()}
+        onStartPickHome={vi.fn()}
+        isPickingHome={false}
+        pickedCoords={null}
+        onClearPickedCoords={vi.fn()}
+      />
+    );
+
+    const checkboxes = screen.getAllByRole('button', {
+      name: /Show on map & select to compare/i,
+    });
+    expect(checkboxes).toHaveLength(2);
+    fireEvent.click(checkboxes[0]);
+    expect(onSelectHome).toHaveBeenCalledWith(SAMPLE_HOMES[0].id);
+
+    expect(screen.getByRole('button', { name: /Compare \(2\)/i })).toBeEnabled();
+  });
+
   it('CompareModal renders rent, SEK/sqm, commute breakdown, and nearest ICA/gym/salon', () => {
     render(
       <CompareModal
@@ -68,8 +148,8 @@ describe('ShortlistPanel and CompareModal', () => {
     );
 
     expect(screen.getByText(/Side-by-Side Home Comparison/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sample: Waterfront 2-Room at Liljeholmskajen/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sample: Leafy 3-Room near Alvik/i)).toBeInTheDocument();
+    expect(screen.getByText(/Södermalm - 2rok/i)).toBeInTheDocument();
+    expect(screen.getByText(/Stuckatörvägen, Stockholm/i)).toBeInTheDocument();
     expect(screen.getByText(/Nearest ICA/i)).toBeInTheDocument();
     expect(screen.getByText(/Nearest Gym/i)).toBeInTheDocument();
     expect(screen.getByText(/Nearest Salon/i)).toBeInTheDocument();

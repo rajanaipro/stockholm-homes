@@ -55,6 +55,10 @@ export function buildSamtryggAreaUrl(areaQuery: string, coords?: LatLng): string
   return `https://www.samtrygg.se/RentalObject/NewSearch?${params.toString()}`;
 }
 
+export function buildResidensportalenAreaUrl(_areaQuery?: string): string {
+  return 'https://www.residensportalen.com/objects/';
+}
+
 export function buildInstagramAreaUrl(areaQuery: string): string {
   return `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(`${areaQuery} Stockholm`)}`;
 }

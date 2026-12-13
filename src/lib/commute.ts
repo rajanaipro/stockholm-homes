@@ -434,8 +434,12 @@ export function computeStationCatchZones(
   return zones;
 }
 
-export function buildGoogleMapsTransitUrl(from: LatLng, office: OfficeLocation): string {
+export function buildGoogleMapsTransitUrl(
+  from: LatLng,
+  office: OfficeLocation,
+  lang: 'en' | 'sv' = 'en'
+): string {
   const origin = `${from.lat.toFixed(5)},${from.lng.toFixed(5)}`;
   const dest = `${office.lat.toFixed(5)},${office.lng.toFixed(5)}`;
-  return `https://www.google.com/maps/dir/?api=1&hl=en&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=transit`;
+  return `https://www.google.com/maps/dir/?api=1&hl=${lang}&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=transit`;
 }

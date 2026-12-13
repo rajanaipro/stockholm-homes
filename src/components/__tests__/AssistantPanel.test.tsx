@@ -22,7 +22,7 @@ describe('AssistantPanel', () => {
       />
     );
 
-    const pillBtn = screen.getByRole('button', { name: /Local AI: Disabled/i });
+    const pillBtn = screen.getByRole('button', { name: /Local AI & Data: Disabled/i });
     expect(pillBtn).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: /Download Local AI/i })).not.toBeInTheDocument();
 

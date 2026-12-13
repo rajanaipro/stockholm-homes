@@ -41,6 +41,10 @@ export const STOCKHOLM_WEATHER_PARAMS = {
     'weather_code',
     'rain',
     'wind_gusts_10m',
+    'relative_humidity_2m',
+    'cloud_cover',
+    'surface_pressure',
+    'wind_direction_10m',
   ],
   timezone: 'Europe/Stockholm',
 };
@@ -177,6 +181,26 @@ export async function fetchStockholmWeather(
     const weatherCode = Math.round(current.variables(4)?.value() ?? 0);
     const rainMm = Number((current.variables(5)?.value() ?? 0).toFixed(1));
     const windGustsKmh = Math.round(current.variables(6)?.value() ?? windKmh);
+    const rawHumidity = current.variables(7)?.value();
+    const humidityPct =
+      typeof rawHumidity === 'number' && !Number.isNaN(rawHumidity)
+        ? Math.round(rawHumidity)
+        : undefined;
+    const rawCloudCover = current.variables(8)?.value();
+    const cloudCoverPct =
+      typeof rawCloudCover === 'number' && !Number.isNaN(rawCloudCover)
+        ? Math.round(rawCloudCover)
+        : undefined;
+    const rawPressure = current.variables(9)?.value();
+    const pressureHpa =
+      typeof rawPressure === 'number' && !Number.isNaN(rawPressure)
+        ? Math.round(rawPressure)
+        : undefined;
+    const rawWindDir = current.variables(10)?.value();
+    const windDirectionDeg =
+      typeof rawWindDir === 'number' && !Number.isNaN(rawWindDir)
+        ? Math.round(rawWindDir)
+        : undefined;
 
     const conditionLabel = describeWeatherCode(weatherCode);
     const { advisory, extraWalkMinutes, severity } = computeWeatherAdvisory(
@@ -319,6 +343,11 @@ export async function fetchStockholmWeather(
       precipProbMaxPct,
       snowDepthCm,
       visibilityKm,
+      humidityPct,
+      cloudCoverPct,
+      pressureHpa,
+      windDirectionDeg,
+      updatedAt: new Date().toISOString(),
       nextHours,
     };
     await saveCachedWeather(weather);
@@ -502,4 +531,113 @@ export function describeWeatherShort(
   if (windKmh >= 30) return isSv ? 'Blåsigt' : 'Windy';
   if (code === 0) return isSv ? 'Klart' : 'Clear';
   return isSv ? 'Molnigt' : 'Cloudy';
+}
+
+export function formatWindDirection(deg: number, lang: Language = 'en'): string {
+  const dirsEn = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const dirsSv = ['N', 'NO', 'O', 'SO', 'S', 'SV', 'V', 'NV'];
+  const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+  return lang === 'sv' ? dirsSv[idx] : dirsEn[idx];
+}
+
+export interface SeasonalCommuteTipOptions {
+  winterTip: string;
+  stationShelter: string;
+  stationName: string;
+  liveWeather: LiveStockholmWeather | null;
+  lang?: Language;
+}
+
+/**
+ * Returns the suburb's custom winter tip in winter (or when live weather is unavailable),
+ * and a dynamic shelter- and weather-aware tip for autumn, spring, and summer.
+ */
+export function getSeasonalCommuteTip({
+  winterTip,
+  stationShelter,
+  stationName,
+  liveWeather,
+  lang = 'en',
+}: SeasonalCommuteTipOptions): string {
+  if (!liveWeather) return winterTip;
+  const { season } = getWeatherSeasonPalette(liveWeather.temperatureC);
+  if (season === 'winter') return winterTip;
+
+  const isSv = lang === 'sv';
+  const shelterLower = stationShelter.toLowerCase();
+  const shelterKind: 'underground' | 'outdoor' | 'mixed' =
+    shelterLower.includes('underground') || shelterLower.includes('underjord')
+      ? 'underground'
+      : shelterLower.includes('outdoor') || shelterLower.includes('utomhus')
+        ? 'outdoor'
+        : 'mixed';
+
+  const isWet =
+    liveWeather.precipitationMm >= 0.5 ||
+    (liveWeather.weatherCode >= 51 && liveWeather.weatherCode <= 86);
+  const isWindy = liveWeather.windKmh >= 28;
+
+  if (season === 'autumn') {
+    if (shelterKind === 'underground') {
+      return isSv
+        ? isWet || isWindy
+          ? `Underjordisk perrong vid ${stationName} skyddar mot höstregn och blåst; ta regnkläder till promenaden.`
+          : `Behaglig höstpromenad till ${stationName}; underjordiska perronger håller dig torr vid omslag.`
+        : isWet || isWindy
+          ? `Underground platforms at ${stationName} stay dry in autumn rain and wind; pack a waterproof layer for the walk.`
+          : `Crisp autumn walk to ${stationName}; underground platforms keep waits dry if showers roll in.`;
+    }
+    if (shelterKind === 'outdoor') {
+      return isSv
+        ? isWet || isWindy
+          ? `Utomhusperrong vid ${stationName} är utsatt för höstregn och vindbyar — räkna med regnjacka.`
+          : `Frisk höstpendling via utomhusperrongen vid ${stationName}; ta med en vindtät jacka.`
+        : isWet || isWindy
+          ? `Open-air platforms at ${stationName} feel exposed in autumn rain and gusts; bring a windproof layer.`
+          : `Brisk autumn walk to ${stationName}; open-air platforms are exposed on breezy evenings.`;
+    }
+    return isSv
+      ? isWet || isWindy
+        ? `Delvis väderskydd vid ${stationName} i höstregn och blåst; ta en vattentät jacka till promenaden.`
+        : `Smidig höstpendling via ${stationName} med delvis takskydd på perrongen.`
+      : isWet || isWindy
+        ? `Partial shelter at ${stationName} in autumn rain and wind; pack a rain layer for the walk.`
+        : `Smooth autumn commute via ${stationName} with partial platform shelter for breezy days.`;
+  }
+
+  if (season === 'spring') {
+    if (isWet) {
+      if (shelterKind === 'underground') {
+        return isSv
+          ? `Underjordisk perrong vid ${stationName} skyddar mot vårskurar; ta paraply till promenaden.`
+          : `Underground platforms at ${stationName} keep you dry in spring showers; bring an umbrella for the walk.`;
+      }
+      return isSv
+        ? `Vårskurar vid ${stationName} — räkna med regnskydd på promenaden och vid perrongen.`
+        : `Spring showers around ${stationName}; pack a light rain layer for the walk and platform wait.`;
+    }
+    if (shelterKind === 'underground') {
+      return isSv
+        ? `Lätt vårpromenad eller cykeltur till ${stationName}; underjordiska perronger är svala och jämna.`
+        : `Easy spring walk or bike ride to ${stationName}; underground platforms stay steady on mild mornings.`;
+    }
+    return isSv
+      ? `Behaglig vårpromenad till ${stationName} med ljus och frisk luft på utomhusperrongen.`
+      : `Pleasant spring walk to ${stationName} with bright, breezy waits on open-air platforms.`;
+  }
+
+  // Summer (> 18°C)
+  if (isWet) {
+    return isSv
+      ? `Sommarskurar kring ${stationName}; ta ett lätt regnskydd till promenaden.`
+      : `Warm summer showers near ${stationName}; carry a light umbrella for the walk.`;
+  }
+  if (shelterKind === 'underground') {
+    return isSv
+      ? `Skön sommarpromenad eller cykeltur till ${stationName}; underjordiska perronger håller sig svala varma dagar.`
+      : `Pleasant summer walk or bike ride to ${stationName}; underground platforms stay cool on warm days.`;
+  }
+  return isSv
+    ? `Solig och luftig sommarpendling via ${stationName}; skönt utomhusväntande i värmen.`
+    : `Easy summer walk or bike ride to ${stationName}; open-air platforms stay breezy on warm days.`;
 }

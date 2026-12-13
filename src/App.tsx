@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { Bookmark, GripVertical, Layers, Map as MapIcon, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { CENTRALEN_DESTINATION } from './data/metro';
@@ -15,10 +15,9 @@ import {
   buildLegendKnowledgeSnapshot,
   clearAllDataCache,
   loadAllCachedPois,
-  loadCachedLegendData,
   loadCachedRoadRouting,
   loadCachedSafetyData,
-  loadCacheMeta,
+  loadStartupCacheBundle,
   saveCachedLegendData,
   type DataCacheMeta,
 } from './lib/dataCache';
@@ -35,16 +34,25 @@ import {
   saveShortlist,
 } from './lib/shortlist';
 import { AreasPanel } from './components/AreasPanel';
-import { AssistantPanel } from './components/AssistantPanel';
-import { CompareModal } from './components/CompareModal';
-import { GuidedTour } from './components/GuidedTour';
-import { LayerControls } from './components/LayerControls';
-import { ResourcesModal } from './components/ResourcesModal';
+import { MapControlsOverlay, type MapControlPopoverId } from './components/MapControlsOverlay';
 import { ShareBanner } from './components/ShareBanner';
 import { ShortlistPanel } from './components/ShortlistPanel';
 import { StockholmMap } from './components/StockholmMap';
 import { SuburbFilterBar } from './components/SuburbFilterBar';
 import { TopBar } from './components/TopBar';
+
+const AssistantPanel = lazy(() =>
+  import('./components/AssistantPanel').then((m) => ({ default: m.AssistantPanel }))
+);
+const CompareModal = lazy(() =>
+  import('./components/CompareModal').then((m) => ({ default: m.CompareModal }))
+);
+const GuidedTour = lazy(() =>
+  import('./components/GuidedTour').then((m) => ({ default: m.GuidedTour }))
+);
+const ResourcesModal = lazy(() =>
+  import('./components/ResourcesModal').then((m) => ({ default: m.ResourcesModal }))
+);
 import {
   computeFilterFacets,
   filterNeighborhoods,
@@ -116,22 +124,25 @@ export default function App() {
   const [showCatchZones, setShowCatchZones] = useState(true);
 
   const [homes, setHomes] = useState<SavedHome[]>(() => loadShortlist());
-  const [selectedHomeId, setSelectedHomeId] = useState<string | null>(null);
+  const [selectedHomeIds, setSelectedHomeIds] = useState<string[]>([]);
   const [selectedNeighborhoodIds, setSelectedNeighborhoodIds] = useState<string[]>([]);
-  const [compareIds, setCompareIds] = useState<string[]>([]);
   const [flyToTarget, setFlyToTarget] = useState<LatLng | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'layers' | 'areas' | 'shortlist'>('layers');
+  const [activeTab, setActiveTab] = useState<'areas' | 'shortlist'>('areas');
+  const [openMapPopover, setOpenMapPopover] = useState<MapControlPopoverId | null>(null);
   const [mobileView, setMobileView] = useState<'map' | 'panel'>('map');
   const [pickMode, setPickMode] = useState<'none' | 'home' | 'office'>('none');
   const [pickedCoords, setPickedCoords] = useState<LatLng | null>(null);
 
   const [compareOpen, setCompareOpen] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
+  const [resourcesMounted, setResourcesMounted] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantMounted, setAssistantMounted] = useState(false);
   const [llmEnabled, setLlmEnabled] = useState(false);
   const [highlightedNeighborhoodId, setHighlightedNeighborhoodId] = useState<string | null>(null);
   const [liveWeather, setLiveWeather] = useState<LiveStockholmWeather | null>(null);
+  const [isRefreshingWeather, setIsRefreshingWeather] = useState(false);
   const [cachedAllPois, setCachedAllPois] = useState<PoiItem[]>([]);
   const [dataCacheMeta, setDataCacheMeta] = useState<DataCacheMeta | null>(null);
   const [safetySnapshot, setSafetySnapshot] = useState<SafetyRefreshSnapshot | null>(null);
@@ -143,8 +154,9 @@ export default function App() {
   const [cacheProgress, setCacheProgress] = useState<CacheAllProgress | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<{
     selectedNeighborhoodIds: string[];
+    selectedHomeIds: string[];
     activeCategories: PoiCategory[];
-    activeTab: 'layers' | 'areas' | 'shortlist';
+    activeTab: 'areas' | 'shortlist';
     highlightedNeighborhoodId: string | null;
   } | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
@@ -156,19 +168,13 @@ export default function App() {
     fetchStockholmWeather().then((w) => {
       if (!cancelled) setLiveWeather(w);
     });
-    loadCacheMeta().then((meta) => {
-      if (!cancelled && meta) setDataCacheMeta(meta);
-    });
-    loadCachedSafetyData().then((snap) => {
-      if (!cancelled && snap) setSafetySnapshot(snap);
-    });
-    loadCachedRoadRouting().then((roads) => {
-      if (!cancelled && roads) setRoadSnapshot(roads);
-    });
-    loadCachedLegendData().then((cachedLegend) => {
+    loadStartupCacheBundle().then((bundle) => {
       if (cancelled) return;
-      if (cachedLegend) {
-        setLegendSnapshot(cachedLegend);
+      if (bundle.meta) setDataCacheMeta(bundle.meta);
+      if (bundle.safety) setSafetySnapshot(bundle.safety);
+      if (bundle.roads) setRoadSnapshot(bundle.roads);
+      if (bundle.legend) {
+        setLegendSnapshot(bundle.legend);
       } else {
         const freshLegend = buildLegendKnowledgeSnapshot();
         setLegendSnapshot(freshLegend);
@@ -180,7 +186,28 @@ export default function App() {
     };
   }, []);
 
+  async function handleRefreshWeather() {
+    if (isRefreshingWeather) return;
+    setIsRefreshingWeather(true);
+    try {
+      const fresh = await fetchStockholmWeather();
+      if (fresh) setLiveWeather(fresh);
+    } finally {
+      setIsRefreshingWeather(false);
+    }
+  }
+
+  const poisRequestedRef = useRef(false);
   useEffect(() => {
+    if (assistantOpen) setAssistantMounted(true);
+    if (resourcesOpen) setResourcesMounted(true);
+  }, [assistantOpen, resourcesOpen]);
+
+  useEffect(() => {
+    if (assistantOpen || activeCategories.length > 0) {
+      poisRequestedRef.current = true;
+    }
+    if (!poisRequestedRef.current) return;
     let cancelled = false;
     loadAllCachedPois(lang).then((cached) => {
       if (!cancelled && cached.length > 0) setCachedAllPois(cached);
@@ -188,7 +215,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [lang]);
+  }, [lang, assistantOpen, activeCategories.length]);
 
   const cacheAbortRef = useRef<AbortController | null>(null);
 
@@ -199,7 +226,7 @@ export default function App() {
     setIsCachingAll(true);
     setCacheProgress({
       completed: 0,
-      total: 27,
+      total: 31,
       currentCategory: 'ica',
       stageLabel: 'Starting polite multi-source sync…',
     });
@@ -403,11 +430,9 @@ export default function App() {
   }
 
   function handleSelectHome(id: string) {
-    setSelectedHomeId(id);
-    const target = homes.find((h) => h.id === id);
-    if (target) {
-      setFlyToTarget({ lat: target.lat, lng: target.lng });
-    }
+    setSelectedHomeIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   }
 
   function handleClearSuburbsAndFilters() {
@@ -520,16 +545,14 @@ export default function App() {
     }
   }
 
-  function handleToggleCompare(id: string) {
-    setCompareIds((prev) => {
-      if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (prev.length >= 4) {
-        showToast('You can compare up to 4 homes at once.');
-        return prev;
-      }
-      return [...prev, id];
-    });
-  }
+  const toggleNeighborhoodRef = useRef(handleToggleNeighborhood);
+  toggleNeighborhoodRef.current = handleToggleNeighborhood;
+  const stableToggleNeighborhood = useCallback(
+    (hood: Neighborhood, source?: 'card' | 'compass') => {
+      toggleNeighborhoodRef.current(hood, source);
+    },
+    []
+  );
 
   function handleShare() {
     const encoded = encodeSharePayload({
@@ -578,8 +601,8 @@ export default function App() {
   }
 
   const comparedHomes = useMemo(
-    () => homes.filter((h) => compareIds.includes(h.id)),
-    [homes, compareIds]
+    () => homes.filter((h) => selectedHomeIds.includes(h.id)).slice(0, 4),
+    [homes, selectedHomeIds]
   );
 
   const derivedLineFilter: LineFilter =
@@ -751,11 +774,16 @@ export default function App() {
   function handleApplyAssistantActions(actions: AssistantAction) {
     setUndoSnapshot({
       selectedNeighborhoodIds,
+      selectedHomeIds,
       activeCategories,
       activeTab,
       highlightedNeighborhoodId,
     });
 
+    if (actions.focusHomeIds && actions.focusHomeIds.length > 0) {
+      setSelectedHomeIds(actions.focusHomeIds);
+      setActiveTab('shortlist');
+    }
     if (actions.focusNeighborhoodIds && actions.focusNeighborhoodIds.length > 0) {
       handleResetSuburbFilters();
       setSelectedNeighborhoodIds(actions.focusNeighborhoodIds);
@@ -781,6 +809,7 @@ export default function App() {
   function handleUndoAssistantView() {
     if (!undoSnapshot) return;
     setSelectedNeighborhoodIds(undoSnapshot.selectedNeighborhoodIds);
+    setSelectedHomeIds(undoSnapshot.selectedHomeIds);
     setActiveCategories(undoSnapshot.activeCategories);
     setActiveTab(undoSnapshot.activeTab);
     setHighlightedNeighborhoodId(undoSnapshot.highlightedNeighborhoodId);
@@ -795,20 +824,27 @@ export default function App() {
           onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
           onStartTour={() => {
             setTourStep(0);
-            setActiveTab('layers');
+            setActiveTab('areas');
+            setOpenMapPopover(null);
             setTourOpen(true);
           }}
           onOpenResources={() => {
             setAssistantOpen(false);
+            setResourcesMounted(true);
             setResourcesOpen((open) => !open);
           }}
           onToggleAssistant={() => {
             setResourcesOpen(false);
+            setAssistantMounted(true);
             setAssistantOpen((open) => !open);
           }}
           assistantOpen={assistantOpen}
+          resourcesOpen={resourcesOpen}
+          tourOpen={tourOpen}
           llmEnabled={llmEnabled}
-          shortlistCount={homes.length}
+          liveWeather={liveWeather}
+          onRefreshWeather={() => void handleRefreshWeather()}
+          isRefreshingWeather={isRefreshingWeather}
         />
 
         <ShareBanner
@@ -828,8 +864,7 @@ export default function App() {
           onReplace={() => {
             if (!incomingShare) return;
             setHomes(incomingShare.homes);
-            setCompareIds([]);
-            setSelectedHomeId(null);
+            setSelectedHomeIds([]);
             if (incomingShare.maxCommuteMinutes) {
               setMaxCommuteMinutes(incomingShare.maxCommuteMinutes);
             }
@@ -895,7 +930,6 @@ export default function App() {
             minRentSek !== DEFAULT_MIN_RENT_SEK ||
             maxRentSek !== DEFAULT_MAX_RENT_SEK
           }
-          liveWeather={liveWeather}
         />
 
         {/* Main Split-Pane Workspace */}
@@ -917,14 +951,13 @@ export default function App() {
             <nav
               role="tablist"
               aria-label={t('tabs.workspaceAria')}
-              className="grid grid-cols-3 border-b shrink-0"
+              className="grid grid-cols-2 border-b shrink-0"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',
               }}
             >
               {[
-                { id: 'layers' as const, label: t('tabs.explore'), icon: Layers },
                 {
                   id: 'areas' as const,
                   label: t('tabs.areas', {
@@ -961,34 +994,6 @@ export default function App() {
             </nav>
 
             <div className="flex-1 overflow-y-auto">
-              {activeTab === 'layers' && (
-                <LayerControls
-                  maxCommuteMinutes={maxCommuteMinutes}
-                  onMaxCommuteChange={setMaxCommuteMinutes}
-                  activeCategories={activeCategories}
-                  onToggleCategory={handleToggleCategory}
-                  showNeighborhoods={showNeighborhoods}
-                  onToggleNeighborhoods={() => setShowNeighborhoods((v) => !v)}
-                  showCatchZones={showCatchZones}
-                  onToggleCatchZones={() => setShowCatchZones((v) => !v)}
-                  office={office}
-                  onResetOffice={() => setOffice(CENTRALEN_DESTINATION)}
-                  onStartPickOffice={() => {
-                    setPickMode((m) => (m === 'office' ? 'none' : 'office'));
-                    setMobileView('map');
-                  }}
-                  isPickingOffice={pickMode === 'office'}
-                  poiStatus={poiStatus}
-                  usedFallback={usedFallback}
-                  minRentSek={minRentSek}
-                  maxRentSek={maxRentSek}
-                  onRentRangeChange={(min, max) => {
-                    setMinRentSek(min);
-                    setMaxRentSek(max);
-                  }}
-                />
-              )}
-
               {activeTab === 'areas' && (
                 <AreasPanel
                   office={office}
@@ -1002,7 +1007,7 @@ export default function App() {
                   filteredAreas={filteredAreas}
                   liveWeather={liveWeather}
                   safetySnapshot={safetySnapshot}
-                  onToggleNeighborhood={handleToggleNeighborhood}
+                  onToggleNeighborhood={stableToggleNeighborhood}
                   onSelectAllNeighborhoods={(ids) => setSelectedNeighborhoodIds(ids)}
                   onClearSelectedNeighborhoods={handleClearSuburbsAndFilters}
                 />
@@ -1014,38 +1019,34 @@ export default function App() {
                   office={office}
                   maxCommuteMinutes={maxCommuteMinutes}
                   pois={pois}
-                  selectedHomeId={selectedHomeId}
-                  compareIds={compareIds}
+                  selectedHomeIds={selectedHomeIds}
+                  compareIds={selectedHomeIds}
                   onAddHome={(h) => {
                     setHomes((prev) => [h, ...prev]);
-                    setSelectedHomeId(h.id);
-                    setFlyToTarget({ lat: h.lat, lng: h.lng });
-                    showToast(`Saved "${h.title}" to shortlist.`);
+                    setSelectedHomeIds((prev) => [...prev, h.id]);
+                    showToast(`Saved "${h.customName?.trim() || h.title}" to shortlist.`);
                   }}
                   onUpdateHome={(updated) =>
                     setHomes((prev) => prev.map((h) => (h.id === updated.id ? updated : h)))
                   }
                   onDeleteHome={(id) => {
                     setHomes((prev) => prev.filter((h) => h.id !== id));
-                    setCompareIds((prev) => prev.filter((x) => x !== id));
+                    setSelectedHomeIds((prev) => prev.filter((x) => x !== id));
                   }}
-                  onSelectHome={(id) => {
-                    handleSelectHome(id);
-                    setMobileView('map');
-                  }}
-                  onToggleCompare={handleToggleCompare}
+                  onSelectHome={handleSelectHome}
+                  onSelectAllHomes={() => setSelectedHomeIds(homes.map((h) => h.id))}
+                  onClearSelectedHomes={() => setSelectedHomeIds([])}
+                  onToggleCompare={handleSelectHome}
                   onOpenCompare={() => setCompareOpen(true)}
                   onClearSamples={() => {
                     const remaining = homes.filter((h) => !h.isSample);
                     const remainingIds = new Set(remaining.map((h) => h.id));
                     setHomes(remaining);
-                    setCompareIds((prev) => prev.filter((id) => remainingIds.has(id)));
-                    setSelectedHomeId((prev) => (prev && remainingIds.has(prev) ? prev : null));
+                    setSelectedHomeIds((prev) => prev.filter((id) => remainingIds.has(id)));
                   }}
                   onLoadSamples={() => {
                     setHomes(SAMPLE_HOMES);
-                    setCompareIds([]);
-                    setSelectedHomeId(null);
+                    setSelectedHomeIds([]);
                   }}
                   onShare={handleShare}
                   onExportJson={handleExportJson}
@@ -1057,6 +1058,24 @@ export default function App() {
                   isPickingHome={pickMode === 'home'}
                   pickedCoords={pickedCoords}
                   onClearPickedCoords={() => setPickedCoords(null)}
+                  liveWeather={liveWeather}
+                  onNotify={showToast}
+                  onOpenSuburbCard={(hoodId) => {
+                    handleResetSuburbFilters();
+                    setSelectedNeighborhoodIds([hoodId]);
+                    setActiveTab('areas');
+                    setMobileView('panel');
+                    if (highlightedNeighborhoodId === hoodId) {
+                      setHighlightedNeighborhoodId(null);
+                      setTimeout(() => setHighlightedNeighborhoodId(hoodId), 0);
+                    } else {
+                      setHighlightedNeighborhoodId(hoodId);
+                    }
+                    const targetHood = NEIGHBORHOODS.find((n) => n.id === hoodId);
+                    if (targetHood) {
+                      setFlyToTarget(targetHood.center);
+                    }
+                  }}
                 />
               )}
             </div>
@@ -1081,6 +1100,33 @@ export default function App() {
               mobileView === 'map' ? 'block' : 'hidden'
             } md:block flex-1 min-w-0 h-full relative`}
           >
+            <MapControlsOverlay
+              openPopover={openMapPopover}
+              onOpenPopoverChange={setOpenMapPopover}
+              maxCommuteMinutes={maxCommuteMinutes}
+              onMaxCommuteChange={setMaxCommuteMinutes}
+              activeCategories={activeCategories}
+              onToggleCategory={handleToggleCategory}
+              showNeighborhoods={showNeighborhoods}
+              onToggleNeighborhoods={() => setShowNeighborhoods((v) => !v)}
+              showCatchZones={showCatchZones}
+              onToggleCatchZones={() => setShowCatchZones((v) => !v)}
+              office={office}
+              onResetOffice={() => setOffice(CENTRALEN_DESTINATION)}
+              onStartPickOffice={() => {
+                setPickMode((m) => (m === 'office' ? 'none' : 'office'));
+                setMobileView('map');
+              }}
+              isPickingOffice={pickMode === 'office'}
+              poiStatus={poiStatus}
+              usedFallback={usedFallback}
+              minRentSek={minRentSek}
+              maxRentSek={maxRentSek}
+              onRentRangeChange={(min, max) => {
+                setMinRentSek(min);
+                setMaxRentSek(max);
+              }}
+            />
             <StockholmMap
               theme={theme}
               office={office}
@@ -1092,7 +1138,7 @@ export default function App() {
               showNeighborhoods={showNeighborhoods}
               showCatchZones={showCatchZones}
               homes={homes}
-              selectedHomeId={selectedHomeId}
+              selectedHomeIds={selectedHomeIds}
               selectedNeighborhoodIds={selectedNeighborhoodIds}
               filteredNeighborhoodIds={filteredNeighborhoodIds}
               hasActiveSuburbFilter={hasActiveSuburbFilter}
@@ -1123,38 +1169,49 @@ export default function App() {
           )}
 
           {/* Docked / Slide-over Right Assistant Panel */}
-          <AssistantPanel
-            isOpen={assistantOpen}
-            onClose={() => setAssistantOpen(false)}
-            width={rightWidth}
-            office={office}
-            maxCommuteMinutes={maxCommuteMinutes}
-            pois={allKnownPois}
-            liveWeather={liveWeather}
-            selectedNeighborhoodIds={selectedNeighborhoodIds}
-            filteredNeighborhoodIds={filteredNeighborhoodIds}
-            hasActiveSuburbFilter={hasActiveSuburbFilter}
-            onApplyActions={handleApplyAssistantActions}
-            onUndoLastView={handleUndoAssistantView}
-            canUndoView={Boolean(undoSnapshot)}
-            onLlmStateChange={(s) => setLlmEnabled(s.isEnabled)}
-            cachedPoisCount={dataCacheMeta?.totalPois ?? cachedAllPois.length}
-            dataCacheMeta={dataCacheMeta}
-            cacheProgress={cacheProgress}
-            onCacheAllData={() => void handleCacheAllData(Boolean(dataCacheMeta))}
-            onCancelCacheAll={handleCancelCacheAll}
-            onClearDataCache={() => void handleClearDataCache()}
-            isCachingAll={isCachingAll}
-            safetySnapshot={safetySnapshot}
-            legendSnapshot={legendSnapshot}
-          />
+          {assistantMounted && (
+            <Suspense fallback={null}>
+              <AssistantPanel
+                isOpen={assistantOpen}
+                onClose={() => setAssistantOpen(false)}
+                width={rightWidth}
+                office={office}
+                maxCommuteMinutes={maxCommuteMinutes}
+                pois={allKnownPois}
+                liveWeather={liveWeather}
+                selectedNeighborhoodIds={selectedNeighborhoodIds}
+                filteredNeighborhoodIds={filteredNeighborhoodIds}
+                hasActiveSuburbFilter={hasActiveSuburbFilter}
+                onApplyActions={handleApplyAssistantActions}
+                onUndoLastView={handleUndoAssistantView}
+                canUndoView={Boolean(undoSnapshot)}
+                onLlmStateChange={(s) => setLlmEnabled(s.isEnabled)}
+                cachedPoisCount={dataCacheMeta?.totalPois ?? cachedAllPois.length}
+                dataCacheMeta={dataCacheMeta}
+                cacheProgress={cacheProgress}
+                onCacheAllData={() => void handleCacheAllData(Boolean(dataCacheMeta))}
+                onCancelCacheAll={handleCancelCacheAll}
+                onClearDataCache={() => void handleClearDataCache()}
+                isCachingAll={isCachingAll}
+                safetySnapshot={safetySnapshot}
+                legendSnapshot={legendSnapshot}
+                homes={homes}
+                selectedHomeIds={selectedHomeIds}
+                roadRouting={roadSnapshot}
+              />
+            </Suspense>
+          )}
 
           {/* Docked / Slide-over Right Rental Sites & Sources Panel */}
-          <ResourcesModal
-            isOpen={resourcesOpen}
-            onClose={() => setResourcesOpen(false)}
-            width={rightWidth}
-          />
+          {resourcesMounted && (
+            <Suspense fallback={null}>
+              <ResourcesModal
+                isOpen={resourcesOpen}
+                onClose={() => setResourcesOpen(false)}
+                width={rightWidth}
+              />
+            </Suspense>
+          )}
 
           {/* Mobile View Switcher */}
           <div className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[1200] flex rounded-full border shadow-lg overflow-hidden" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
@@ -1238,27 +1295,37 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <CompareModal
-          isOpen={compareOpen}
-          onClose={() => setCompareOpen(false)}
-          homes={comparedHomes}
-          office={office}
-          maxCommuteMinutes={maxCommuteMinutes}
-          pois={pois}
-        />
+        {compareOpen && (
+          <Suspense fallback={null}>
+            <CompareModal
+              isOpen={compareOpen}
+              onClose={() => setCompareOpen(false)}
+              homes={comparedHomes}
+              office={office}
+              maxCommuteMinutes={maxCommuteMinutes}
+              pois={pois}
+            />
+          </Suspense>
+        )}
 
-        <GuidedTour
-          isOpen={tourOpen}
-          stepIndex={tourStep}
-          onNext={() => setTourStep((s) => s + 1)}
-          onBack={() => setTourStep((s) => Math.max(0, s - 1))}
-          onClose={() => {
-            setTourOpen(false);
-            setAssistantOpen(false);
-          }}
-          onSelectTab={(tab) => setActiveTab(tab)}
-          onSetAssistantOpen={(open) => setAssistantOpen(open)}
-        />
+        {tourOpen && (
+          <Suspense fallback={null}>
+            <GuidedTour
+              isOpen={tourOpen}
+              stepIndex={tourStep}
+              onNext={() => setTourStep((s) => s + 1)}
+              onBack={() => setTourStep((s) => Math.max(0, s - 1))}
+              onClose={() => {
+                setTourOpen(false);
+                setAssistantOpen(false);
+                setOpenMapPopover(null);
+              }}
+              onSelectTab={(tab) => setActiveTab(tab)}
+              onSetMapPopover={setOpenMapPopover}
+              onSetAssistantOpen={(open) => setAssistantOpen(open)}
+            />
+          </Suspense>
+        )}
       </div>
     </MotionConfig>
   );

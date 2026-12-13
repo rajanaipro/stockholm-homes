@@ -26,6 +26,10 @@ describe('POI classification, Overpass loader, and fallback', () => {
     expect(classifyOsmElement({ amenity: 'university', name: 'KTH Royal Institute of Technology' })).toBe('university');
     expect(classifyOsmElement({ building: 'office', name: 'Stockholm Waterfront' })).toBe('office_complex');
     expect(classifyOsmElement({ tourism: 'museum', name: 'Vasa Museum' })).toBe('museum_historic');
+    expect(classifyOsmElement({ tourism: 'hotel', name: 'Grand Hôtel' })).toBe('hotel');
+    expect(classifyOsmElement({ amenity: 'police', name: 'Polisen Solna' })).toBe('police_station');
+    expect(classifyOsmElement({ amenity: 'fire_station', name: 'Johannes brandstation' })).toBe('fire_station');
+    expect(classifyOsmElement({ amenity: 'hospital', name: 'Södersjukhuset' })).toBe('hospital');
     expect(classifyOsmElement({ railway: 'station', name: 'Stockholm Södra' })).toBe('train_station');
     expect(classifyOsmElement({ railway: 'tram_stop', name: 'Liljeholmen' })).toBe('tram_stop');
     expect(classifyOsmElement({ highway: 'bus_stop', name: 'Hornstull' })).toBe('bus_stop');
@@ -44,9 +48,13 @@ describe('POI classification, Overpass loader, and fallback', () => {
     expect(res.pois.some((p) => p.category === 'salon')).toBe(true);
   });
 
-  it('FALLBACK_POIS covers all 22 POI categories including airport, ferry, train, tram, and bus layers', () => {
+  it('FALLBACK_POIS covers all 26 POI categories including police, fire station, hospital, hotel, airport, ferry, train, tram, and bus layers', () => {
     const categories = new Set(FALLBACK_POIS.map((p) => p.category));
-    expect(categories.size).toBe(22);
+    expect(categories.size).toBe(26);
+    expect(categories.has('police_station')).toBe(true);
+    expect(categories.has('fire_station')).toBe(true);
+    expect(categories.has('hospital')).toBe(true);
+    expect(categories.has('hotel')).toBe(true);
     expect(categories.has('airport')).toBe(true);
     expect(categories.has('ferry')).toBe(true);
     expect(categories.has('university')).toBe(true);

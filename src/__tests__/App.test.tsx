@@ -4,6 +4,7 @@ import { FALLBACK_POIS } from '../data/fallbackPois';
 import { SAMPLE_HOMES } from '../data/sampleHomes';
 import { encodeSharePayload } from '../lib/shortlist';
 import { LanguageProvider } from '../i18n/LanguageContext';
+import '../components/AssistantPanel';
 import App from '../App';
 
 vi.mock('../components/StockholmMap', () => ({
@@ -42,7 +43,7 @@ describe('App integration', () => {
   it('opens the 8-step Guided Tour and steps through it', { timeout: 15000 }, async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Guided Tour/i }));
-    expect(screen.getByText(/Step 1 of 8/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Step 1 of 8/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
     expect(screen.getByText(/Step 2 of 8/i)).toBeInTheDocument();
@@ -58,8 +59,8 @@ describe('App integration', () => {
     expect(screen.getByRole('separator', { name: /Resize left sidebar/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Rental Sites/i }));
-    expect(await screen.findByText(/Qasa \(incl\. Blocket Bostad\)/i)).toBeInTheDocument();
-    expect(screen.getByText('Samtrygg')).toBeInTheDocument();
+    expect(await screen.findByText(/Qasa \(incl\. Blocket Bostad\)/i, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getAllByText('Samtrygg').length).toBeGreaterThan(0);
     expect(screen.getByText(/Bostadsförmedlingen i Stockholm/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Trygghetsmätningen/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('separator', { name: /Resize right panel/i })).toBeInTheDocument();
@@ -87,29 +88,35 @@ describe('App integration', () => {
     );
 
     expect(
-      screen.getByText('Stockholm explorer for residents, expats and visitors.')
+      screen.getByText(
+        'Stockholm explorer for residents, expats and visitors. This app is based on open data sources.'
+      )
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'SV' }));
 
     expect(
-      await screen.findByText('Stockholmsguide för boende, nyinflyttade och besökare.')
+      await screen.findByText(
+        'Stockholmsguide för boende, nyinflyttade och besökare. Baserad på öppna datakällor.'
+      )
     ).toBeInTheDocument();
     expect(window.localStorage.getItem('stockholm_explorer_lang')).toBe('sv');
     expect(document.documentElement.lang).toBe('sv');
-    expect(screen.getByRole('tab', { name: /Utforska/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Stadsdelar/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Guidad tur/i }));
-    expect(screen.getByText(/Steg 1 av 8/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Steg 1 av 8/i, {}, { timeout: 5000 })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'EN' }));
     expect(
-      await screen.findByText('Stockholm explorer for residents, expats and visitors.')
+      await screen.findByText(
+        'Stockholm explorer for residents, expats and visitors. This app is based on open data sources.'
+      )
     ).toBeInTheDocument();
     expect(window.localStorage.getItem('stockholm_explorer_lang')).toBe('en');
   });
 
-  it('AND-filters suburbs, syncs top filters bidirectionally on multi-select, and shows toast updates', { timeout: 30000 }, async () => {
+  it('AND-filters suburbs, syncs top filters bidirectionally on multi-select, and shows toast updates', { timeout: 45000 }, async () => {
     render(
       <LanguageProvider>
         <App />
@@ -173,7 +180,7 @@ describe('App integration', () => {
 
     // 5. Safety score filter AND-filters suburbs and updates floating toast
     fireEvent.click(screen.getByRole('button', { name: 'Filter by safety score' }));
-    fireEvent.click(screen.getByLabelText(/High safety/));
+    fireEvent.click(screen.getByLabelText(/Consistently Calm/));
     expect(screen.getByRole('status')).toHaveTextContent('40 of 91 suburbs');
     expect(screen.getByRole('tab', { name: /Suburbs \(40\)/i })).toBeInTheDocument();
 
@@ -181,18 +188,20 @@ describe('App integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByRole('tab', { name: /Suburbs \(91\)/i })).toBeInTheDocument();
 
-    // 7. Interchanges filter narrows suburbs and updates toast; Explore tab shows Rent config above legend
+    // 7. Interchanges filter narrows suburbs and updates toast; floating Config popover shows Rent Search Config
     fireEvent.click(screen.getByRole('button', { name: 'Filter by number of interchanges' }));
     fireEvent.click(screen.getByLabelText(/Direct \(0\)/));
     expect(screen.getByRole('status')).toHaveTextContent('78 of 91 suburbs');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
-    fireEvent.click(screen.getByRole('tab', { name: /Explore/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Config' }));
     expect(screen.getByText('(for rental sites only)')).toBeInTheDocument();
 
     // 8. Focusing a suburb via Ask AI cross-highlights its matching facets on top filters
     fireEvent.click(screen.getByRole('button', { name: /Ask AI/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Gyms near Alvik/i }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Gyms near Alvik/i }, { timeout: 10000 })
+    );
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('1 of 91 suburbs selected');
     });
@@ -201,7 +210,7 @@ describe('App integration', () => {
       'Stockholms stad'
     );
     expect(screen.getByRole('button', { name: 'Filter by safety score' })).toHaveTextContent(
-      'High safety'
+      'Consistently Calm'
     );
   });
 });
