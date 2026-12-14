@@ -5,6 +5,7 @@ import {
   CheckSquare,
   ChevronDown,
   CloudSnow,
+  Compass,
   ExternalLink,
   ShieldCheck,
   Square,
@@ -19,6 +20,7 @@ import {
   buildYouTubeAreaUrl,
   NEIGHBORHOODS,
 } from '../data/neighborhoods';
+import { AVAILABLE_3D_FLYBY_IDS } from '../data/flybyManifest';
 import {
   filterNeighborhoods,
   getNeighboringSuburbs,
@@ -43,6 +45,7 @@ import type {
   LiveStockholmWeather,
   Neighborhood,
   OfficeLocation,
+  PoiCategory,
   PoiItem,
   SafetyRefreshSnapshot,
 } from '../types';
@@ -63,6 +66,7 @@ export interface AreasPanelProps {
   selectedCorridors?: CorridorOption[];
   lineFilter?: LineFilter;
   selectedTimeBands?: CentralenTimeBandId[];
+  activeCategories?: PoiCategory[];
   onToggleNeighborhood: (hood: Neighborhood, source?: 'card' | 'compass') => void;
   onSelectAllNeighborhoods?: (ids: string[]) => void;
   onClearSelectedNeighborhoods?: () => void;
@@ -101,6 +105,7 @@ interface SuburbCardProps {
   liveWeather: LiveStockholmWeather | null;
   safetySnapshot: SafetyRefreshSnapshot | null;
   lang: 'en' | 'sv';
+  activeCategories: PoiCategory[];
   localizeNeighborhood: (hood: Neighborhood) => Neighborhood;
   t: (key: import('../i18n/translations').TranslationKey, vars?: Record<string, string | number>) => string;
   registerRef: (id: string, el: HTMLElement | null) => void;
@@ -120,6 +125,7 @@ const SuburbCard = memo(function SuburbCard({
   liveWeather,
   safetySnapshot,
   lang,
+  activeCategories,
   localizeNeighborhood,
   t,
   registerRef,
@@ -478,6 +484,27 @@ const SuburbCard = memo(function SuburbCard({
               </button>
             );
           })}
+          {AVAILABLE_3D_FLYBY_IDS.has(hood.id) && (
+            <a
+              href={`./3d.html?suburb=${encodeURIComponent(hood.id)}&lang=${lang}${
+                activeCategories.length > 0
+                  ? `&pois=${encodeURIComponent(activeCategories.join(','))}`
+                  : ''
+              }`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold transition-colors"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--accent)',
+                color: 'var(--accent)',
+              }}
+            >
+              <Compass className="w-3 h-3" />
+              <span>{t('areas.flyby3d')}</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </a>
+          )}
         </div>
 
         {openLinkGroup === 'rentals' && (
@@ -574,6 +601,7 @@ export function AreasPanel({
   selectedCorridors = [],
   lineFilter = 'all',
   selectedTimeBands = [],
+  activeCategories = [],
   onToggleNeighborhood,
   onSelectAllNeighborhoods,
   onClearSelectedNeighborhoods,
@@ -713,6 +741,7 @@ export function AreasPanel({
             liveWeather={liveWeather}
             safetySnapshot={safetySnapshot}
             lang={lang}
+            activeCategories={activeCategories}
             localizeNeighborhood={localizeNeighborhood}
             t={t}
             registerRef={registerCardRef}

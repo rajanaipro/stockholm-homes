@@ -1007,6 +1007,7 @@ export default function App() {
                   filteredAreas={filteredAreas}
                   liveWeather={liveWeather}
                   safetySnapshot={safetySnapshot}
+                  activeCategories={activeCategories}
                   onToggleNeighborhood={stableToggleNeighborhood}
                   onSelectAllNeighborhoods={(ids) => setSelectedNeighborhoodIds(ids)}
                   onClearSelectedNeighborhoods={handleClearSuburbsAndFilters}

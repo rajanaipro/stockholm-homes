@@ -34,8 +34,7 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "notes": "Eastern Södermalm, south-facing balcony, electricity & broadband included.",
     "extractionSource": "regex",
     "isSample": true,
-    "createdAt": "2026-12-13T08:00:00Z",
-    "updatedAt": "2026-12-13T09:46:51.826Z"
+    "createdAt": "2026-12-13T08:00:00Z"
   },
   {
     "id": "sample-qasa",
@@ -71,7 +70,7 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "extractionSource": "regex",
     "isSample": true,
     "createdAt": "2026-12-13T08:05:00Z",
-    "updatedAt": "2026-12-13T09:46:51.624Z"
+    "updatedAt": "2026-12-14T23:01:03.262Z"
   },
   {
     "id": "sample-residensportalen",
@@ -103,7 +102,6 @@ export const SAMPLE_HOMES: SavedHome[] = [
     "notes": "Courtyard balcony in 1902 building, 2 min to Vasaparken, 4 min to T-bana.",
     "extractionSource": "regex",
     "isSample": true,
-    "createdAt": "2026-12-13T08:10:00Z",
-    "updatedAt": "2026-12-13T09:46:51.659Z"
+    "createdAt": "2026-12-13T08:10:00Z"
   }
 ];
