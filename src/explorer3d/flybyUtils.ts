@@ -2,7 +2,14 @@ import { ALL_POI_CATEGORIES } from '../lib/dataCache';
 import { getPoiCategoryLabel } from '../lib/overpass';
 import type { Language, LiveStockholmWeather, PoiCategory, PoiItem } from '../types';
 import { getFacadePatternId } from './facadeTextures';
-import type { SeasonMode, Suburb3DBuilding, Suburb3DBundle, Suburb3DStop } from './flybyTypes';
+import type {
+  FeaturedFlybyPoi,
+  FeaturedPoiSlot,
+  SeasonMode,
+  Suburb3DBuilding,
+  Suburb3DBundle,
+  Suburb3DStop,
+} from './flybyTypes';
 
 // Warm Stockholm inner-city facade palette (ochre, terracotta, cream, brick, stone)
 const STOCKHOLM_FACADE_PALETTE = [
@@ -294,62 +301,117 @@ export function computePoiProximityStyle(distanceMeters: number): {
   };
 }
 
+const FEATURED_SLOT_LABELS: Record<FeaturedPoiSlot, { en: string; sv: string }> = {
+  grocery: { en: 'Grocery Store', sv: 'Matbutik' },
+  gym: { en: 'Gym & Fitness', sv: 'Gym & träning' },
+  salon: { en: 'Hair & Beauty Salon', sv: 'Frisör & salong' },
+  train_station: { en: 'Train & Metro Station', sv: 'Tåg- & tunnelbanestation' },
+  park: { en: 'Park & Green Space', sv: 'Park & grönområde' },
+  museum: { en: 'Museum & Heritage', sv: 'Museum & kulturarv' },
+  culture: { en: 'Culture & Arts', sv: 'Kultur & bibliotek' },
+};
+
+export function getFeaturedSlotLabel(slot: FeaturedPoiSlot, lang: Language): string {
+  return FEATURED_SLOT_LABELS[slot][lang] ?? FEATURED_SLOT_LABELS[slot].en;
+}
+
 export function buildFlybyStopsWithPois(
   baseStops: Suburb3DStop[],
   visiblePois: PoiItem[],
-  lang: Language = 'en'
+  lang: Language = 'en',
+  featuredPois: FeaturedFlybyPoi[] = []
 ): Suburb3DStop[] {
-  if (visiblePois.length === 0 || baseStops.length === 0) return baseStops;
+  if (baseStops.length === 0) return baseStops;
+  if (featuredPois.length === 0 && visiblePois.length === 0) return baseStops;
 
-  // Pick up to 4 spatially distributed POIs (>= 220m apart) so the tour covers different pockets
-  const chosen: PoiItem[] = [];
+  // Always include all featured tour highlights (up to 7 slots)
+  const chosenFeatured = [...featuredPois];
+
+  // Pick up to 4 additional spatially distributed POIs from Layers (>= 220m apart, non-duplicate)
+  const chosenVisible: PoiItem[] = [];
   for (const poi of visiblePois) {
-    if (chosen.length >= 4) break;
-    const tooClose = chosen.some(
+    if (chosenVisible.length >= 4) break;
+    const dupFeatured = chosenFeatured.some(
+      (f) => f.id === poi.id || haversineMeters([f.lng, f.lat], [poi.lng, poi.lat]) < 35
+    );
+    if (dupFeatured) continue;
+    const tooClose = chosenVisible.some(
       (c) => haversineMeters([c.lng, c.lat], [poi.lng, poi.lat]) < 220
     );
-    if (!tooClose) chosen.push(poi);
+    if (!tooClose) chosenVisible.push(poi);
   }
-  if (chosen.length === 0) return baseStops;
 
-  // Map each chosen POI to its nearest base stop so we interleave geographically
-  const buckets: Suburb3DStop[][] = baseStops.map(() => []);
-  for (let i = 0; i < chosen.length; i++) {
-    const poi = chosen[i];
+  if (chosenFeatured.length === 0 && chosenVisible.length === 0) return baseStops;
+
+  // Map each chosen item to its nearest base stop so we interleave geographically
+  const buckets: Array<Array<{ stop: Suburb3DStop; distFromBase: number }>> = baseStops.map(
+    () => []
+  );
+
+  const assignToBucket = (item: PoiItem, isFeatured: boolean, idx: number) => {
     let bestIdx = 0;
     let bestDist = Infinity;
     for (let sIdx = 0; sIdx < baseStops.length; sIdx++) {
-      const d = haversineMeters(baseStops[sIdx].center, [poi.lng, poi.lat]);
+      const d = haversineMeters(baseStops[sIdx].center, [item.lng, item.lat]);
       if (d < bestDist) {
         bestDist = d;
         bestIdx = sIdx;
       }
     }
-    const catEn = getPoiCategoryLabel(poi.category, 'en');
-    const catSv = getPoiCategoryLabel(poi.category, 'sv');
-    const hoursPart = poi.openingHours ? ` · ${poi.openingHours}` : '';
+    const catEn = getPoiCategoryLabel(item.category, 'en');
+    const catSv = getPoiCategoryLabel(item.category, 'sv');
+    const hoursPart = item.openingHours ? ` · ${item.openingHours}` : '';
     const refBearing = baseStops[bestIdx].bearing;
 
-    buckets[bestIdx].push({
-      id: `poi-${poi.id}`,
-      titleEn: poi.name,
-      titleSv: poi.name,
-      captionEn: `${catEn}${hoursPart}`,
-      captionSv: `${catSv}${hoursPart}`,
-      center: [poi.lng, poi.lat],
-      zoom: 17.4,
-      pitch: 73,
-      bearing: (refBearing + 30 * (i + 1)) % 360,
-      durationMs: 12000,
-      orbitDeltaBearing: 22,
-    });
-  }
+    if (isFeatured) {
+      const feat = item as FeaturedFlybyPoi;
+      const nearbyEn = feat.insideSuburb === false ? ' · Nearby area' : '';
+      const nearbySv = feat.insideSuburb === false ? ' · Närliggande område' : '';
+      buckets[bestIdx].push({
+        distFromBase: bestDist,
+        stop: {
+          id: `poi-${feat.slot}-${feat.id}`,
+          titleEn: feat.name,
+          titleSv: feat.name,
+          captionEn: `${getFeaturedSlotLabel(feat.slot, 'en')} · ${catEn}${nearbyEn}${hoursPart}`,
+          captionSv: `${getFeaturedSlotLabel(feat.slot, 'sv')} · ${catSv}${nearbySv}${hoursPart}`,
+          center: [feat.lng, feat.lat],
+          zoom: 17.35,
+          pitch: 73,
+          bearing: (refBearing + 18 * (idx + 1)) % 360,
+          durationMs: 8500,
+          orbitDeltaBearing: 18,
+        },
+      });
+    } else {
+      buckets[bestIdx].push({
+        distFromBase: bestDist,
+        stop: {
+          id: `poi-${item.id}`,
+          titleEn: item.name,
+          titleSv: item.name,
+          captionEn: `${catEn}${hoursPart}`,
+          captionSv: `${catSv}${hoursPart}`,
+          center: [item.lng, item.lat],
+          zoom: 17.4,
+          pitch: 73,
+          bearing: (refBearing + 30 * (idx + 1)) % 360,
+          durationMs: 12000,
+          orbitDeltaBearing: 22,
+        },
+      });
+    }
+  };
+
+  chosenFeatured.forEach((f, i) => assignToBucket(f, true, i));
+  chosenVisible.forEach((p, i) => assignToBucket(p, false, i));
 
   const merged: Suburb3DStop[] = [];
   for (let sIdx = 0; sIdx < baseStops.length; sIdx++) {
     merged.push(baseStops[sIdx]);
-    for (const poiStop of buckets[sIdx]) {
-      merged.push(poiStop);
+    buckets[sIdx].sort((a, b) => a.distFromBase - b.distFromBase);
+    for (const entry of buckets[sIdx]) {
+      merged.push(entry.stop);
     }
   }
   void lang;

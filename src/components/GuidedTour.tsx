@@ -10,6 +10,7 @@ export interface TourStep {
   titleKey: TranslationKey;
   bodyKey: TranslationKey;
   target: string;
+  fallbackTarget?: string;
   tab?: 'areas' | 'shortlist';
   openMapPopover?: 'layers' | 'config' | 'legend' | null;
   openAssistant?: boolean;
@@ -57,6 +58,15 @@ export const TOUR_STEPS: TourStep[] = [
     titleKey: 'tour.step4.title',
     bodyKey: 'tour.step4.body',
     target: 'areas-panel',
+    tab: 'areas',
+  },
+  {
+    title: '3D Suburb Flyby',
+    body: 'Open 3D Flyby on any supported suburb for a building-level tour over 7 local highlights (grocery store, gym, salon, train station, park, museum, and culture). Adjust tour speed, switch seasons or map layers, and move freely with keyboard or on-screen controls.',
+    titleKey: 'tour.step9.title',
+    bodyKey: 'tour.step9.body',
+    target: 'flyby-3d',
+    fallbackTarget: 'areas-panel',
     tab: 'areas',
   },
   {
@@ -188,13 +198,17 @@ export function GuidedTour({
       setTargetRect(null);
       return;
     }
-    const el = document.querySelector(`[data-tour="${step.target}"]`);
+    const el =
+      document.querySelector(`[data-tour="${step.target}"]`) ??
+      (step.fallbackTarget
+        ? document.querySelector(`[data-tour="${step.fallbackTarget}"]`)
+        : null);
     if (!el) {
       setTargetRect(null);
       return;
     }
     setTargetRect(clampRect(el.getBoundingClientRect()));
-  }, [isOpen, step.target]);
+  }, [isOpen, step.target, step.fallbackTarget]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -208,7 +222,11 @@ export function GuidedTour({
     onSetMapPopover?.(step.openMapPopover ?? null);
     onSetAssistantOpen?.(Boolean(step.openAssistant));
 
-    const el = document.querySelector(`[data-tour="${step.target}"]`);
+    const el =
+      document.querySelector(`[data-tour="${step.target}"]`) ??
+      (step.fallbackTarget
+        ? document.querySelector(`[data-tour="${step.fallbackTarget}"]`)
+        : null);
     if (el && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }

@@ -1,4 +1,18 @@
-import type { PoiCategory } from '../types';
+import type { PoiCategory, PoiItem } from '../types';
+
+export type FeaturedPoiSlot =
+  | 'grocery'
+  | 'gym'
+  | 'salon'
+  | 'train_station'
+  | 'park'
+  | 'museum'
+  | 'culture';
+
+export interface FeaturedFlybyPoi extends PoiItem {
+  slot: FeaturedPoiSlot;
+  insideSuburb?: boolean;
+}
 
 export type RoofShape =
   | 'flat'
@@ -53,12 +67,14 @@ export interface Suburb3DBundle {
   stops: Suburb3DStop[];
   buildings: Suburb3DBuilding[];
   trees: Array<[number, number]>;
+  featuredPois?: FeaturedFlybyPoi[];
 }
 
 export type GroundMode = 'satellite' | 'nordic';
 export type SeasonMode = 'spring' | 'summer' | 'autumn' | 'winter';
 
 export interface Scene3DLayers {
+  highlights: boolean;
   buildings: boolean;
   trees: boolean;
   stations: boolean;

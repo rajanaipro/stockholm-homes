@@ -40,9 +40,14 @@ Stockholm Explorer is a bilingual (`EN` / `SV`) web app for exploring all **91 S
 - Syncs matched suburbs or shortlisted homes directly onto the map (and updates top filters), with one-click **Undo**.
 - Displays live ETA progress when downloading local AI models or refreshing cached map data.
 
-### 4. Bilingual EN/SV & 8-Step Guided Tour
+### 4. 3D Suburb Flyby (`3d.html`)
+- **88 Built Suburbs:** Each supported suburb card includes a **3D Flyby** link opening a standalone interactive 3D tour (`3d.html`).
+- **7 Local Highlights per Area:** Every built flyby visits one local **grocery store**, **gym**, **salon**, **train station**, **park**, **museum**, and **culture** spot alongside the suburb's base viewpoints, with a **Tour Highlights (7)** switch in **Layers**.
+- **Single-Run Guided Camera & Free Explore:** Plays smoothly at building height (`0.5×`–`2×`), pauses automatically when **Layers** opens, stops cleanly after one run (`Tour complete`), and supports keyboard/button movement (`WASD` / Arrows / `Q` & `E`), **Satellite** / **Nordic Map**, **4 seasons**, and **Google Earth 3D** / **Street View** links.
+
+### 5. Bilingual EN/SV & 9-Step Guided Tour
 - Full English and Swedish UI, suburb guides, safety labels, 4-season tips, and exports.
-- Interactive 8-step Guided Tour written in plain, jargon-free language.
+- Interactive 9-step Guided Tour written in plain, jargon-free language (including **3D Suburb Flyby**).
 
 ## Trust, DEI & Open-Data Principles
 

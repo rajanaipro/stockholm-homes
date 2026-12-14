@@ -23,6 +23,7 @@ import {
   ShoppingBag,
   ShoppingBasket,
   ShoppingCart,
+  Sparkles,
   Stethoscope,
   Store,
   TrainFront,
@@ -83,6 +84,7 @@ export interface Layers3DOverlayProps {
   labels: {
     layersTitle: string;
     sceneLayers: string;
+    highlights: string;
     buildings: string;
     trees: string;
     stations: string;
@@ -133,6 +135,7 @@ export function Layers3DOverlay({
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
+    { key: 'highlights', label: labels.highlights, icon: Sparkles },
     { key: 'buildings', label: labels.buildings, icon: Building2 },
     { key: 'trees', label: labels.trees, icon: Trees },
     { key: 'stations', label: labels.stations, icon: TrainFront },

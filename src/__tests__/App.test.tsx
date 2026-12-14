@@ -40,17 +40,24 @@ describe('App integration', () => {
     });
   });
 
-  it('opens the 8-step Guided Tour and steps through it', { timeout: 15000 }, async () => {
+  it('opens the 9-step Guided Tour and steps through it', { timeout: 25000 }, async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Guided Tour/i }));
-    expect(await screen.findByText(/Step 1 of 8/i, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText(/Step 1 of 9/i, {}, { timeout: 5000 })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
-    expect(screen.getByText(/Step 2 of 8/i)).toBeInTheDocument();
+    const getTourDialog = () => document.querySelector('[role="dialog"]') as HTMLElement;
+    fireEvent.click(within(getTourDialog()).getByRole('button', { name: /Next/i }));
+    expect(screen.getByText(/Step 2 of 9/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Skip/i }));
+    for (let i = 2; i < 6; i++) {
+      fireEvent.click(within(getTourDialog()).getByRole('button', { name: /Next/i }));
+    }
+    expect(screen.getByText(/Step 6 of 9/i)).toBeInTheDocument();
+    expect(screen.getByText(/3D Suburb Flyby/i)).toBeInTheDocument();
+
+    fireEvent.click(within(getTourDialog()).getByRole('button', { name: /Skip/i }));
     await waitFor(() => {
-      expect(screen.queryByText(/Step 2 of 8/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Step 6 of 9/i)).not.toBeInTheDocument();
     });
   });
 
@@ -105,7 +112,7 @@ describe('App integration', () => {
     expect(screen.getByRole('tab', { name: /Stadsdelar/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Guidad tur/i }));
-    expect(await screen.findByText(/Steg 1 av 8/i, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText(/Steg 1 av 9/i, {}, { timeout: 5000 })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'EN' }));
     expect(

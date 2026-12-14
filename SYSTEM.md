@@ -5,7 +5,7 @@
 | Layer | Technology |
 | --- | --- |
 | **UI & Build** | React 19, TypeScript 5.7, Vite 6, Tailwind CSS 4, Framer Motion, Lucide Icons |
-| **Mapping** | Leaflet + React-Leaflet on OpenStreetMap tiles (`tile.openstreetmap.org`) |
+| **Mapping** | Leaflet + React-Leaflet on OpenStreetMap tiles (`tile.openstreetmap.org`); isolated `3d.html` entry uses MapLibre GL JS + Three.js (`three`) |
 | **Local AI** | Chrome Built-in Gemini Nano (`LanguageModel`), fallback to Web Worker Hugging Face Transformers (`@huggingface/transformers`), fallback to deterministic retriever / regex |
 | **Storage** | IndexedDB (`stockholm_explorer_data_v1`, 60-day TTL) + `localStorage` (`stockholm_homes_shortlist_v1`) |
 | **Testing & Hosting** | Vitest + Testing Library (`20` test files, `109` tests), GitHub Pages via `.github/workflows/deploy.yml` |
@@ -56,6 +56,11 @@
 ### 4. Ask AI Retrieval (`src/lib/assistantRetriever.ts`)
 - Deterministic retriever searches suburbs, stations, cached POIs, cached OSRM driving times, safety/transit legends, and shortlisted homes.
 - Emits grounded `facts`, `llmContext`, and map `actions` (`focusNeighborhoodIds`, `focusHomeIds`, `enablePoiCategories`, `flyTo`) with `Undo` support.
+
+### 5. 3D Suburb Flyby (`3d.html`, `src/explorer3d/`)
+- **Multi-Page Isolation:** `vite.config.ts` keeps `3d.html` separate from `index.html` (`0 KB` of 3D code in the main app).
+- **Pre-Built Suburb Bundles (`public/3d/<id>.json`, `88` suburbs in `src/data/flybyManifest.ts`):** Built by `scripts/generate-all-3d-suburbs.mjs` and enriched by `scripts/enrich-3d-flyby-pois.mjs` (`npm run build:3d-pois`) with `featuredPois` covering 7 slots (`grocery`, `gym`, `salon`, `train_station`, `park`, `museum`, `culture`, falling back to `FALLBACK_POIS` / `METRO_STATIONS` or nearest within `8 km`).
+- **Tour Weaving & Proximity Markers:** `buildFlybyStopsWithPois()` interleaves all active `featuredPois` plus up to `4` user-selected **Layers** POIs in geographic order, while `.poi-3d-badge` markers scale and fade smoothly by camera distance (`computePoiProximityStyle`).
 
 ## Security, Privacy & Verification Gates
 

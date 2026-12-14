@@ -7,6 +7,7 @@
     "dev": "vite",
     "refresh-samples": "node scripts/refresh-sample-homes.mjs",
     "build": "node scripts/refresh-sample-homes.mjs && tsc -b && vite build",
+    "build:3d-pois": "node scripts/enrich-3d-flyby-pois.mjs",
     "preview": "vite preview",
     "test": "vitest"
   },

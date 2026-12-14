@@ -40,6 +40,7 @@ import { registerStockholmFacadeTextures } from './facadeTextures';
 import { FlybyController, type FlybyMode, type FlybySpeed } from './flybyController';
 import { FreeMoveController } from './freeMoveController';
 import type {
+  FeaturedFlybyPoi,
   GroundMode,
   Scene3DLayers,
   SeasonMode,
@@ -51,6 +52,7 @@ import {
   buildGoogleEarth3dUrl,
   computePoiProximityStyle,
   filterPoisForBounds,
+  getFeaturedSlotLabel,
   getSeason3DPalette,
   haversineMeters,
   inferSeasonFromWeather,
@@ -138,6 +140,41 @@ function createPoiSvgElement(category: PoiCategory): SVGSVGElement {
   } else if (category === 'pharmacy' || category === 'clinic' || category === 'hospital') {
     addPath('M12 5v14');
     addPath('M5 12h14');
+  } else if (category === 'salon') {
+    const c1 = document.createElementNS(SVG_NS, 'circle');
+    c1.setAttribute('cx', '6');
+    c1.setAttribute('cy', '6');
+    c1.setAttribute('r', '3');
+    svg.appendChild(c1);
+    const c2 = document.createElementNS(SVG_NS, 'circle');
+    c2.setAttribute('cx', '6');
+    c2.setAttribute('cy', '18');
+    c2.setAttribute('r', '3');
+    svg.appendChild(c2);
+    addPath('M20 4 8.12 15.88');
+    addPath('M14.47 14.48 20 20');
+    addPath('M8.12 8.12 12 12');
+  } else if (category === 'museum_historic') {
+    addPath('M3 21h18');
+    addPath('M5 21V9');
+    addPath('M10 21V9');
+    addPath('M14 21V9');
+    addPath('M19 21V9');
+    addPath('M2 9h20L12 3 2 9Z');
+  } else if (category === 'library') {
+    addPath('M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z');
+    addPath('M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z');
+  } else if (category === 'cinema') {
+    const rect = document.createElementNS(SVG_NS, 'rect');
+    rect.setAttribute('width', '18');
+    rect.setAttribute('height', '18');
+    rect.setAttribute('x', '3');
+    rect.setAttribute('y', '3');
+    rect.setAttribute('rx', '2');
+    svg.appendChild(rect);
+    addPath('M7 3v18');
+    addPath('M17 3v18');
+    addPath('M3 12h18');
   } else {
     addPath('M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z');
     const c = document.createElementNS(SVG_NS, 'circle');
@@ -177,6 +214,7 @@ export function Explorer3DApp() {
   const [layersOpen, setLayersOpen] = useState(false);
 
   const [layers, setLayers] = useState<Scene3DLayers>({
+    highlights: true,
     buildings: true,
     trees: true,
     stations: true,
@@ -633,17 +671,37 @@ export function Explorer3DApp() {
     });
   }, [layers]);
 
-  // Filter active POIs inside Södermalm bbox
+  // Filter active POIs inside suburb bbox
   const visiblePois = useMemo(() => {
     if (!bundle) return [];
     return filterPoisForBounds(allPois, bundle.bbox, activeCategories);
   }, [allPois, bundle, activeCategories]);
 
-  // Weave selected POIs into the flyby tour
+  // Built-in 7 local tour highlights when enabled
+  const activeFeaturedPois = useMemo<FeaturedFlybyPoi[]>(() => {
+    if (!layers.highlights || !bundle?.featuredPois) return [];
+    return bundle.featuredPois;
+  }, [layers.highlights, bundle]);
+
+  // Deduplicated POIs shown as subtle 3D badges (featured highlights + user-toggled layers)
+  const displayedPois = useMemo<Array<PoiItem | FeaturedFlybyPoi>>(() => {
+    const result: Array<PoiItem | FeaturedFlybyPoi> = [...activeFeaturedPois];
+    for (const poi of visiblePois) {
+      const dup = result.some(
+        (existing) =>
+          existing.id === poi.id ||
+          haversineMeters([existing.lng, existing.lat], [poi.lng, poi.lat]) < 25
+      );
+      if (!dup) result.push(poi);
+    }
+    return result;
+  }, [activeFeaturedPois, visiblePois]);
+
+  // Weave tour highlights and selected POIs into the flyby tour
   const effectiveStops = useMemo(() => {
     if (!bundle) return [];
-    return buildFlybyStopsWithPois(bundle.stops, visiblePois, lang);
-  }, [bundle, visiblePois, lang]);
+    return buildFlybyStopsWithPois(bundle.stops, visiblePois, lang, activeFeaturedPois);
+  }, [bundle, visiblePois, lang, activeFeaturedPois]);
 
   useEffect(() => {
     if (effectiveStops.length === 0) return;
@@ -709,7 +767,7 @@ export function Explorer3DApp() {
     const camCenter = map.getCenter();
     const camLngLat: [number, number] = [camCenter.lng, camCenter.lat];
 
-    for (const poi of visiblePois) {
+    for (const poi of displayedPois) {
       const meta = POI_CATEGORY_META[poi.category];
       const anchorEl = document.createElement('div');
       anchorEl.className = 'poi-3d-anchor';
@@ -740,13 +798,17 @@ export function Explorer3DApp() {
       labelEl.style.opacity = String(prox.labelOpacity);
 
       const catLabel = getPoiCategoryLabel(poi.category, lang);
+      const subtitleText =
+        'slot' in poi
+          ? `${getFeaturedSlotLabel(poi.slot, lang)} · ${catLabel}`
+          : catLabel;
       const hoursHtml = poi.openingHours
         ? `<div style="margin-top:2px;font-size:11px;opacity:0.8">${escapeHtml(poi.openingHours)}</div>`
         : '';
       const popup = new Popup({ offset: 12 }).setHTML(
         `<div style="font-size:12px;line-height:1.4">
           <strong>${escapeHtml(poi.name)}</strong>
-          <div style="font-size:11px;opacity:0.75">${escapeHtml(catLabel)}</div>
+          <div style="font-size:11px;opacity:0.75">${escapeHtml(subtitleText)}</div>
           ${hoursHtml}
           <a href="${escapeHtml(buildOsmUrl(poi))}" target="_blank" rel="noreferrer" style="display:inline-block;margin-top:4px;font-size:11px;text-decoration:underline;color:var(--accent)">OpenStreetMap ↗</a>
         </div>`
@@ -764,7 +826,7 @@ export function Explorer3DApp() {
       markersRef.current = [];
       poiMarkersRef.current = [];
     };
-  }, [bundle, layers.stations, layers.shortlist, savedHomes, visiblePois, lang]);
+  }, [bundle, layers.stations, layers.shortlist, savedHomes, displayedPois, lang]);
 
   // Pause flyby when Layers opens, and resume automatically when Layers closes
   const handleLayersOpenChange = (nextOpen: boolean) => {
@@ -1040,6 +1102,7 @@ export function Explorer3DApp() {
         labels={{
           layersTitle: tr('mapControls.layers'),
           sceneLayers: tr('flyby3d.sceneLayers'),
+          highlights: tr('flyby3d.layerHighlights'),
           buildings: tr('flyby3d.layerBuildings'),
           trees: tr('flyby3d.layerTrees'),
           stations: tr('flyby3d.layerStations'),

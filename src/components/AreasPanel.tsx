@@ -486,6 +486,7 @@ const SuburbCard = memo(function SuburbCard({
           })}
           {AVAILABLE_3D_FLYBY_IDS.has(hood.id) && (
             <a
+              data-tour="flyby-3d"
               href={`./3d.html?suburb=${encodeURIComponent(hood.id)}&lang=${lang}${
                 activeCategories.length > 0
                   ? `&pois=${encodeURIComponent(activeCategories.join(','))}`

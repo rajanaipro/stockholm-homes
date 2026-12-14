@@ -271,6 +271,7 @@ export const TRANSLATIONS = {
     'flyby3d.seasonLabel': 'Season',
     'flyby3d.googleEarth': 'Google Earth 3D',
     'flyby3d.sceneLayers': '3D Scene Layers',
+    'flyby3d.layerHighlights': 'Tour Highlights (7)',
     'flyby3d.layerBuildings': '3D Buildings',
     'flyby3d.layerTrees': '3D Trees',
     'flyby3d.layerStations': 'SL Stations',
@@ -590,7 +591,7 @@ export const TRANSLATIONS = {
     'ai.hideDetails': 'Hide verified Stockholm details ({{count}})',
     'ai.undoView': 'Undo view',
 
-    // Guided Tour (8 steps)
+    // Guided Tour (9 steps)
     'tour.stepOf': 'Step {{current}} of {{total}}',
     'tour.back': 'Back',
     'tour.next': 'Next',
@@ -613,6 +614,8 @@ export const TRANSLATIONS = {
     'tour.step7.body': 'Ask about suburbs, station exits, nearby places, or the safety legend. Instant answers sync the map and filters, compare up to 10 areas, and can use built-in Chrome AI (Gemini Nano) or local on-device AI.',
     'tour.step8.title': 'Rental Sites & Official Sources',
     'tour.step8.body': 'Open verified Swedish rental platforms (Qasa, Samtrygg, Bostadsförmedlingen, HomeQ) and official Stockholm safety, transit, and map sources anytime.',
+    'tour.step9.title': '3D Suburb Flyby',
+    'tour.step9.body': 'Open 3D Flyby on any supported suburb for a building-level tour over 7 local highlights (grocery store, gym, salon, train station, park, museum, and culture). Adjust tour speed, switch seasons or map layers, and move freely with keyboard or on-screen controls.',
   },
   sv: {
     // TopBar
@@ -884,6 +887,7 @@ export const TRANSLATIONS = {
     'flyby3d.seasonLabel': 'Årstid',
     'flyby3d.googleEarth': 'Google Earth 3D',
     'flyby3d.sceneLayers': '3D-lager',
+    'flyby3d.layerHighlights': 'Turens höjdpunkter (7)',
     'flyby3d.layerBuildings': '3D-byggnader',
     'flyby3d.layerTrees': '3D-träd',
     'flyby3d.layerStations': 'SL-stationer',
@@ -1203,7 +1207,7 @@ export const TRANSLATIONS = {
     'ai.hideDetails': 'Dölj verifierade Stockholmsfakta ({{count}})',
     'ai.undoView': 'Ångra vy',
 
-    // Guided Tour (8 steps)
+    // Guided Tour (9 steps)
     'tour.stepOf': 'Steg {{current}} av {{total}}',
     'tour.back': 'Tillbaka',
     'tour.next': 'Nästa',
@@ -1226,6 +1230,8 @@ export const TRANSLATIONS = {
     'tour.step7.body': 'Fråga om stadsdelar, uppgångar, närliggande platser eller trygghetsförklaringen. Direktsvar synkar karta och filter, jämför upp till 10 områden och kan använda inbyggd Chrome AI (Gemini Nano) eller lokal AI på enheten.',
     'tour.step8.title': 'Hyressajter & officiella källor',
     'tour.step8.body': 'Öppna verifierade svenska hyresportaler (Qasa, Samtrygg, Bostadsförmedlingen, HomeQ) och officiella källor för trygghet, trafik och kartdata.',
+    'tour.step9.title': '3D-flygtur över stadsdelen',
+    'tour.step9.body': 'Öppna 3D-flygtur för en stadsdel och följ en tur i bygghöjd förbi 7 lokala platser (matbutik, gym, salong, tågstation, park, museum och kultur). Ändra fart, byt årstid eller lager och rör dig fritt med tangentbord eller styrknappar.',
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

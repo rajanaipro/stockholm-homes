@@ -45,6 +45,7 @@ Warm Nordic daylight in Light mode (`#faf9f6` paper canvas, `#1e5b88` fjord blue
 - **Low-Clutter Markers:** Smaller, subtle transit and POI icons across all 26 categories so map labels stay clear.
 - **Checked Shortlist Homes Only:** Unchecked homes stay hidden. Each checked home renders a pulsing spotlight pin (`.home-spotlight-pulse`), floating custom-name pill, dashed walk-to-station line with walk-time tooltip, highlighted nearest SL station, and `500 m` walkability ring. Clicking a pin opens its popup without unchecking it.
 - **Dark Map Tiles:** Pure CSS filter (`invert(1) hue-rotate(180deg)`) on standard OSM tiles.
+- **3D Suburb Flyby (`3d.html`):** Features consistent **Google Earth 3D**, **Street View**, and **EN / SV** header controls, subtle proximity-fading `.poi-3d-badge` markers for the 7 local highlights and user-toggled **Layers**, and a top-right zoom/movement pad.
 
 ## Motion, Accessibility & Copy
 
